@@ -97,7 +97,6 @@
       installedSub: 'Open the app to watch full screen',
       shareText: 'Three minutes of silence, from Yoursanctuary.',
       copied: 'The gift link is copied.',
-      cardLine: 'A passage through the quiet',
     },
     ru: {
       title: 'Yoursanctuary — Замедлись, когда мысли не останавливаются',
@@ -143,7 +142,6 @@
       installedSub: 'Откройте приложение, чтобы смотреть во весь экран',
       shareText: 'Три минуты тишины — от Yoursanctuary.',
       copied: 'Ссылка-подарок скопирована.',
-      cardLine: 'Проход сквозь тишину',
     },
   };
 
@@ -187,7 +185,6 @@
     reopen: $('finale-reopen'),
     artifactBtn: $('finale-artifact'),
     artifactCanvas: $('finale-canvas'),
-    artNumber: $('finale-art-number'),
     artNote: $('finale-art-note'),
     gift: $('finale-gift'),
     finaleInstall: $('finale-install'),
@@ -1465,41 +1462,8 @@
     context.fillStyle = glow;
     context.fillRect(0, 0, width, height);
 
-    const ridges = 4 + Math.floor(random() * 2);
-    for (let layer = 0; layer < ridges; layer += 1) {
-      const base = 0.5 + layer * 0.086;
-      const amplitude = 0.06 - layer * 0.009;
-      const frequency = 1 + layer * 0.42 + random() * 0.2;
-      const phase = random() * Math.PI * 2;
-      context.beginPath();
-      context.moveTo(-20, height);
-      for (let x = -20; x <= width + 20; x += width / 48) {
-        const nx = x / width;
-        const y =
-          height * base +
-          Math.sin(nx * frequency * Math.PI * 2 + phase) * height * amplitude +
-          Math.sin(nx * 8.7 + phase * 2) * height * 0.01;
-        context.lineTo(x, y);
-      }
-      context.lineTo(width + 20, height);
-      context.closePath();
-      context.fillStyle = `rgba(${13 + layer * 4},${16 + layer * 4},${18 + layer * 4},${
-        0.52 + layer * 0.12
-      })`;
-      context.fill();
-      const mist = context.createLinearGradient(
-        0,
-        height * (base - 0.04),
-        0,
-        height * (base + 0.12)
-      );
-      mist.addColorStop(0, 'rgba(210,218,213,0)');
-      mist.addColorStop(0.5, 'rgba(210,218,213,0.035)');
-      mist.addColorStop(1, 'rgba(210,218,213,0)');
-      context.fillStyle = mist;
-      context.fillRect(0, height * (base - 0.04), width, height * 0.18);
-    }
-
+    // Delicate grain and a thin inner frame: the whole visual language of the
+    // card now, without any landscape.
     for (let grain = 0; grain < 700; grain += 1) {
       context.fillStyle = `rgba(245,245,240,${0.012 + random() * 0.03})`;
       context.fillRect(random() * width, random() * height, 1, 1);
@@ -1509,31 +1473,18 @@
     context.lineWidth = 1;
     context.strokeRect(18.5, 18.5, width - 37, height - 37);
 
+    // Only two marks on the archive card: the name at the top, the personal
+    // number at the bottom left. No mountains, no central caption, no date.
     context.fillStyle = 'rgba(214,199,178,0.82)';
     context.font = '300 10px "JetBrains Mono", monospace';
     context.textBaseline = 'middle';
     context.textAlign = 'left';
     drawSpacedText(context, 'YOURSANCTUARY', width / 2, 48, 3.6, 'center');
 
-    context.fillStyle = 'rgba(245,245,240,0.86)';
-    context.font = '300 21px "Cormorant Garamond", Georgia, serif';
-    context.textAlign = 'center';
-    context.fillText(t('cardLine'), width / 2, height - 92);
-
     context.fillStyle = 'rgba(214,199,178,0.8)';
     context.font = '300 13px "JetBrains Mono", monospace';
     context.textAlign = 'left';
     context.fillText(`№ ${number}`, 38, height - 44);
-
-    const date = new Date();
-    const stamp = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(
-      date.getDate()
-    ).padStart(2, '0')}`;
-    context.textAlign = 'right';
-    context.fillStyle = 'rgba(245,245,240,0.42)';
-    context.font = '300 11px "JetBrains Mono", monospace';
-    context.fillText(stamp, width - 38, height - 44);
-    context.textAlign = 'left';
 
     dom.artifactBtn.setAttribute('aria-label', `${t('archiveAlt')} ${number}`);
   }
@@ -1603,7 +1554,6 @@
     dom.reflection.textContent = reflectionText();
     dom.doorNote.textContent = t('doorNote');
     dom.artNote.textContent = t('archiveNote');
-    dom.artNumber.textContent = `№ ${archiveNumber}`;
     dom.gift.textContent = t('gift');
     dom.finaleInstall.textContent = t('installFinale');
     dom.finaleInstall.hidden = !deferredPrompt || standalone;
