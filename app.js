@@ -248,6 +248,7 @@
   let idleTimer = 0;
   let finaleTimer = 0;
   let holdTimer = 0;
+  let warmNextTimer = 0;
   let holdStartedAt = 0;
   let wheelLockedAt = 0;
   let deferredPrompt = null;
@@ -971,6 +972,16 @@
     // The sound and the words hand over on the same tick as the picture: a
     // swipe can never leave the old track playing under the new frame.
     if (audio) audio.playFor(clip, { index: pos, total: path.length });
+    // Only one bed is warmed, only after the current video has had 2.5 s to
+    // itself. The old entry-time sweep of all beds competed with the video
+    // download and made the first frames slow.
+    clearTimeout(warmNextTimer);
+    if (audio && typeof audio.warmNext === 'function' && path[pos + 1]) {
+      warmNextTimer = setTimeout(() => {
+        if (!entered || finaleOpen) return;
+        audio.warmNext(path[pos + 1]);
+      }, 2500);
+    }
     // The threshold frame opens inside its own fog: the canvas is painted
     // before the caption is allowed to appear, so nothing glows underneath.
     if (
@@ -1173,10 +1184,9 @@
     dom.stage.style.opacity = '0';
     pos = 0;
     const firstFrame = renderFrame();
-    // The first bed is already on its way. Once it has landed, decode the other
-    // five in the background (one at a time, 1.2 s after the entry), so every
-    // later swipe starts its sound from memory with no network wait at all.
-    if (audio && typeof audio.warmAll === 'function') audio.warmAll();
+    // No background sweep of the audio library here. The first bed streams on
+    // demand, and renderFrame() warms exactly one next bed 2.5 s later, so the
+    // video always gets the network first.
     const reveal = () => {
       if (!entered) return;
       dom.stage.style.opacity = '1';

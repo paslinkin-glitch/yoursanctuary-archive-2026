@@ -1,24 +1,26 @@
 /**
- * Yoursanctuary — the music tissue, v8.
+ * Yoursanctuary — the music tissue, v9.
  *
  * Pure Web Audio API: one AudioContext, one decoded-buffer cache and one
  * GainNode voice at a time. No <audio> tags, no createMediaElementSource, no
- * oscillators, no streaming: the six 20-second beds are decoded once and then
- * live in memory, so a swipe starts its sound with no network wait at all.
+ * oscillators, no streaming: the fifteen 22-second beds are decoded once and
+ * then live in memory, so a swipe starts its sound with no network wait at all.
  *
- * Six clean beds, built in the cloud into `audio-v2/`: sea (water), forest
- * (fog, rain) and warm muted piano (road, space, city, fire, people). The old
+ * Fifteen real field and piano recordings, built in the cloud into `audio-v2/`:
+ * four seas, four forests, three rains and four warm ambient pianos. The old
  * `audio/` prefix stays online untouched, and only ever serves as a quiet
  * fallback if a v2 object is unreachable.
  *
- * The bus runs through a 150 Hz highpass (Q 0.75) and a gentle compressor
+ * The bus runs through a 140 Hz highpass (Q 0.75) and a gentle compressor
  * (threshold -14 dB, ratio 4) before the destination, so a phone speaker never
  * hums or booms and a fast swipe never clips. MUSIC_GAIN is 0.28.
  *
- * warmAll() decodes the remaining beds in the background 1.2 s after the entry,
- * one at a time, so the next swipe starts from memory with a 180 ms attack while
- * the old voice leaves over 350 ms. Both ramps begin on the same tick as the
- * frame change. iOS Safari is unlocked synchronously from the caller's gesture.
+ * warmNext() downloads only the one bed of the next frame, 2.5 s after the
+ * picture has settled (app.js schedules it), so the fifteen beds never compete
+ * with the video download. The next swipe then starts from memory with a
+ * 220 ms attack while the old voice leaves over 400 ms. Both ramps begin on the
+ * same tick as the frame change. iOS Safari is unlocked synchronously from the
+ * caller's gesture.
  */
 (() => {
   'use strict';
@@ -26,20 +28,16 @@
   const MUSIC_GAIN = 0.28;
   const HOLD_LEVEL = 0.45;
   const STORY_START_LEVEL = 0.45;
-  // 180 ms is the instant start of the new bed; 350 ms is the soft exit of the
+  // 220 ms is the instant start of the new bed; 400 ms is the soft exit of the
   // old one, both triggered on the same tick as the picture.
-  const CROSSFADE_OUT = 0.35;
-  const CROSSFADE_IN = 0.18;
+  const CROSSFADE_OUT = 0.4;
+  const CROSSFADE_IN = 0.22;
   const RAMP = 0.3;
   const MAX_BUFFERS = 10;
   // Two frames per bed at most: a third frame of the same world must change the
   // sound, otherwise a swipe reads as "the audio did not switch".
   const SAME_CATEGORY_LIMIT = 2;
-  const ANTI_REPEAT = 16;
-  // Six light MP3s (~2.9 MB in total), fetched one at a time, in exchange for a
-  // 0 ms start on every later swipe.
-  const WARM_DELAY_MS = 1200;
-  const WARM_GAP_MS = 260;
+  const ANTI_REPEAT = 10;
   const FINALE_FACTORS = [0.82, 0.65, 0.48];
   // `https://twcstorage.ru` (apex) has no A/AAAA record: the only public host
   // that resolves is the S3 endpoint, with the bucket in the path. The beds
@@ -63,6 +61,20 @@
       legacy: `${AUDIO_LEGACY_BASE}water-02.mp3`,
     },
     {
+      id: 'sea-03',
+      category: 'water',
+      categories: ['water'],
+      url: `${AUDIO_BASE}sea-03.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}water-03.mp3`,
+    },
+    {
+      id: 'sea-04',
+      category: 'water',
+      categories: ['water'],
+      url: `${AUDIO_BASE}sea-04.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}water-04.mp3`,
+    },
+    {
       id: 'forest-01',
       category: 'fog',
       categories: ['fog'],
@@ -71,76 +83,125 @@
     },
     {
       id: 'forest-02',
+      category: 'fog',
+      categories: ['fog'],
+      url: `${AUDIO_BASE}forest-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-02.mp3`,
+    },
+    {
+      id: 'forest-03',
+      category: 'fog',
+      categories: ['fog'],
+      url: `${AUDIO_BASE}forest-03.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-03.mp3`,
+    },
+    {
+      id: 'forest-04',
+      category: 'fog',
+      categories: ['fog'],
+      url: `${AUDIO_BASE}forest-04.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-04.mp3`,
+    },
+    {
+      id: 'rain-01',
       category: 'rain',
       categories: ['rain'],
-      url: `${AUDIO_BASE}forest-02.mp3`,
+      url: `${AUDIO_BASE}rain-01.mp3`,
       legacy: `${AUDIO_LEGACY_BASE}rain-01.mp3`,
+    },
+    {
+      id: 'rain-02',
+      category: 'rain',
+      categories: ['rain'],
+      url: `${AUDIO_BASE}rain-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}rain-02.mp3`,
+    },
+    {
+      id: 'rain-03',
+      category: 'rain',
+      categories: ['rain'],
+      url: `${AUDIO_BASE}rain-03.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}rain-03.mp3`,
     },
     {
       id: 'piano-01',
       category: 'road',
       categories: ['road', 'space', 'city', 'fire', 'people'],
       url: `${AUDIO_BASE}piano-01.mp3`,
-      legacy: `${AUDIO_LEGACY_BASE}fog-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-05.mp3`,
     },
     {
       id: 'piano-02',
       category: 'road',
       categories: ['road', 'space', 'city', 'fire', 'people'],
       url: `${AUDIO_BASE}piano-02.mp3`,
-      legacy: `${AUDIO_LEGACY_BASE}fog-03.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-06.mp3`,
+    },
+    {
+      id: 'piano-03',
+      category: 'road',
+      categories: ['road', 'space', 'city', 'fire', 'people'],
+      url: `${AUDIO_BASE}piano-03.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-07.mp3`,
+    },
+    {
+      id: 'piano-04',
+      category: 'road',
+      categories: ['road', 'space', 'city', 'fire', 'people'],
+      url: `${AUDIO_BASE}piano-04.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-08.mp3`,
     },
   ];
 
   // Older catalogs still name the removed families. Every identifier folds onto
-  // one of the six beds of the same world — water stays water, fog and rain stay
-  // the forest, and everything warm and human becomes the piano — so a frame can
-  // never open in silence.
+  // one of the fifteen live beds of the same world — water stays water, fog
+  // stays the forest, rain stays the rain, and everything warm and human
+  // becomes the piano — so a frame can never open in silence.
   const TRACK_ALIASES = {
     'water-01': 'sea-01',
     'water-02': 'sea-02',
-    'water-03': 'sea-01',
-    'water-04': 'sea-02',
+    'water-03': 'sea-03',
+    'water-04': 'sea-04',
     'water-05': 'sea-01',
     'water-06': 'sea-02',
-    'water-07': 'sea-01',
-    'water-08': 'sea-02',
+    'water-07': 'sea-03',
+    'water-08': 'sea-04',
     'fog-01': 'forest-01',
-    'fog-02': 'forest-01',
-    'fog-03': 'forest-01',
-    'fog-04': 'forest-01',
+    'fog-02': 'forest-02',
+    'fog-03': 'forest-03',
+    'fog-04': 'forest-04',
     'fog-05': 'forest-01',
-    'fog-06': 'forest-01',
-    'fog-07': 'forest-01',
-    'fog-08': 'forest-01',
+    'fog-06': 'forest-02',
+    'fog-07': 'forest-03',
+    'fog-08': 'forest-04',
     'fog-09': 'forest-01',
-    'rain-01': 'forest-02',
-    'rain-02': 'forest-02',
-    'rain-03': 'forest-02',
-    'rain-04': 'forest-02',
-    'rain-05': 'forest-02',
-    'rain-06': 'forest-02',
+    'rain-01': 'rain-01',
+    'rain-02': 'rain-02',
+    'rain-03': 'rain-03',
+    'rain-04': 'rain-01',
+    'rain-05': 'rain-02',
+    'rain-06': 'rain-03',
     'city-01': 'piano-01',
     'city-02': 'piano-02',
-    'city-03': 'piano-01',
-    'city-04': 'piano-02',
+    'city-03': 'piano-03',
+    'city-04': 'piano-04',
     'fire-01': 'piano-01',
     'fire-02': 'piano-02',
-    'fire-03': 'piano-01',
-    'people-01': 'piano-02',
-    'people-02': 'piano-01',
-    'people-03': 'piano-02',
+    'fire-03': 'piano-03',
+    'people-01': 'piano-01',
+    'people-02': 'piano-02',
+    'people-03': 'piano-03',
     'road-01': 'piano-01',
     'road-02': 'piano-02',
-    'road-03': 'piano-01',
-    'road-04': 'piano-02',
+    'road-03': 'piano-03',
+    'road-04': 'piano-04',
     'road-05': 'piano-01',
     'road-06': 'piano-02',
-    'space-01': 'piano-02',
-    'space-02': 'piano-01',
-    'space-03': 'piano-02',
-    'space-04': 'piano-01',
-    'space-05': 'piano-02',
+    'space-01': 'piano-01',
+    'space-02': 'piano-02',
+    'space-03': 'piano-03',
+    'space-04': 'piano-04',
+    'space-05': 'piano-01',
   };
 
   const TRACKS_BY_ID = new Map(LIVE_AUDIO_TRACKS.map((track) => [track.id, track]));
@@ -170,8 +231,6 @@
   const pendingLoads = new Map();
   const recentIds = [];
   const failedIds = new Set();
-  let warmTimer = 0;
-  let warmStarted = false;
 
   function createContext() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -179,12 +238,12 @@
     ctx = new AudioContextClass();
     bus = ctx.createGain();
     bus.gain.value = 1;
-    // A studio highpass at 150 Hz: it cuts the rumble and the boom that a phone
+    // A studio highpass at 140 Hz: it cuts the rumble and the boom that a phone
     // speaker renders as a low hum, while every sea, forest and piano bed keeps
     // its body. Q 0.75 keeps the slope gentle and free of resonance.
     highpass = ctx.createBiquadFilter();
     highpass.type = 'highpass';
-    highpass.frequency.value = 150;
+    highpass.frequency.value = 140;
     highpass.Q.value = 0.75;
     // A gentle safety compressor: a fast swipe that briefly overlaps two beds
     // can never clip, and the quiet beds stay even at low volume.
@@ -322,9 +381,9 @@
     return request;
   }
 
-  // Six light beds fit in memory many times over, so the whole soundscape is
-  // decoded once instead of per swipe. Save-data and 2G keep the network quiet:
-  // the current bed still streams on demand, the other five stay cold.
+  // Only the one bed of the next frame is ever fetched in advance, and only
+  // after app.js has waited 2.5 s for the current video to settle. Save-data and
+  // 2G keep the network quiet: the next bed then streams on demand instead.
   function shouldWarm() {
     const connection =
       navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -334,28 +393,16 @@
     return type !== 'slow-2g' && type !== '2g';
   }
 
-  async function warmRemaining() {
-    for (const track of LIVE_AUDIO_TRACKS) {
-      if (!ctx) return;
-      if (bufferCache.has(track.id) || failedIds.has(track.id)) continue;
-      await loadBuffer(track);
-      if (!ctx) return;
-      // One bed at a time, with a breath between them: warming must never
-      // compete with the frame that is playing or with a swipe in progress.
-      await new Promise((resolve) => setTimeout(resolve, WARM_GAP_MS));
-    }
-  }
-
-  function warmAll() {
-    if (warmStarted) return;
+  // One targeted download instead of a background sweep of the whole library:
+  // the video stream keeps the bandwidth it needs, and the next swipe still
+  // starts from memory.
+  function warmNext(clip) {
+    if (!clip || !enabled) return;
     if (!ensureContext()) return;
     if (!shouldWarm()) return;
-    warmStarted = true;
-    clearTimeout(warmTimer);
-    warmTimer = setTimeout(() => {
-      warmTimer = 0;
-      warmRemaining().catch(() => {});
-    }, WARM_DELAY_MS);
+    const track = resolveTrack(clip);
+    if (!track) return;
+    loadBuffer(track).catch(() => {});
   }
 
   function liveTrackIdFor(trackId) {
@@ -485,7 +532,7 @@
     if (!buffer || !ctx) return;
 
     // 2. Only now, with the new buffer decoded and ready to start, the previous
-    // voice fades out over 350 ms and is stopped for good after its fade. The two
+    // voice fades out over 400 ms and is stopped for good after its fade. The two
     // beds cross on the same tick as the picture, so a swipe can never show a new
     // frame over the old sound — and two beds can never sound forever under one
     // frame.
@@ -583,7 +630,7 @@
     setHold,
     setStoryReveal,
     stop,
-    warmAll,
+    warmNext,
     liveTrackIdFor,
     get unlocked() {
       return unlocked;

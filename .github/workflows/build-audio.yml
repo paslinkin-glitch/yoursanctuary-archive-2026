@@ -1,4 +1,4 @@
-name: Build clean audio beds
+name: Build 15 live audio beds
 
 # Manual cloud build only. ffmpeg runs on ubuntu-latest, never on the owner's
 # machine, and the result is written to s3://<bucket>/audio-v2/ — the legacy
@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: "auto = clean CC0 on Wikimedia Commons first, then FFmpeg synthesis"
+        description: "auto = curated real Commons masters first, then a live Commons search"
         required: false
         default: auto
         type: choice
         options:
           - auto
-          - synth
-          - commons
+          - curated
+          - search
       only:
-        description: "Optional track ids, comma separated (blank = all six)"
+        description: "Optional track ids, comma separated (blank = all fifteen)"
         required: false
         default: ""
         type: string
@@ -41,7 +41,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Check out repository
@@ -63,7 +63,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install boto3
 
-      - name: Build six clean 20 s beds
+      - name: Build fifteen live 22 s beds
         env:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
@@ -92,7 +92,7 @@ jobs:
         if: ${{ inputs.upload }}
         run: |
           set -euo pipefail
-          for id in sea-01 sea-02 forest-01 forest-02 piano-01 piano-02; do
+          for id in sea-01 sea-02 sea-03 sea-04 forest-01 forest-02 forest-03 forest-04 rain-01 rain-02 rain-03 piano-01 piano-02 piano-03 piano-04; do
             url="https://s3.twcstorage.ru/digital-sanctuary/audio-v2/${id}.mp3"
             echo "--- $url"
             curl -fsSI "$url" | tr -d '\r' \

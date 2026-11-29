@@ -18,6 +18,11 @@
   const PREWARM_MS = 360;
   const READY_STEP_MS = 450;
   const READY_STEPS = 2;
+  // A swipe never waits for a full network load before the picture changes:
+  // it waits at most 600 ms for the first decoded frame, then falls back to a
+  // 2.5 s grace for a slow first byte while the old frame stays visible.
+  const FIRST_FRAME_MS = 600;
+  const FRAME_GRACE_MS = 2500;
   const LOOP_EDGE = 0.15;
   const LOOP_START = 0.04;
   const HOLD_RATE = 0.45;
@@ -161,10 +166,41 @@
     return true;
   }
 
+  // The incoming slot may still hold the previous-previous frame underneath the
+  // active one. It is erased in a single frame before its src is replaced, so a
+  // half-decoded image can never bleed through the active slide.
+  function hideForLoad(video) {
+    if (video === videos[activeIndex]) return;
+    if (!video.classList.contains('is-current') && !video.classList.contains('is-outgoing')) {
+      return;
+    }
+    video.style.transition = 'none';
+    video.classList.remove('is-current', 'is-outgoing');
+    video.style.opacity = '0';
+    void video.offsetWidth;
+    video.style.opacity = '';
+    video.style.transition = '';
+    video.pause();
+  }
+
+  function beginCrossfade(incoming, outgoing, fadeMs) {
+    // The outgoing frame is lowered first and keeps opacity 1 for the whole
+    // animation; the incoming frame settles on top of it and fades in there.
+    // No intermediate class leaves the stage on the bare dark background.
+    outgoing.classList.remove('is-current');
+    outgoing.classList.add('is-outgoing');
+    incoming.classList.remove('is-outgoing');
+    incoming.classList.add('is-current');
+  }
+
   async function warm(clip) {
     if (!clip || showBusy) return;
     if (currentClip && currentClip.id === clip.id) return;
     const slot = videos[1 - activeIndex];
+    if (slot === videos[activeIndex]) return;
+    if (slot.classList.contains('is-current') || slot.classList.contains('is-outgoing')) {
+      return;
+    }
     if (slot.dataset.clipId === clip.id && slot.dataset.src === sourceFor(clip)) return;
     await loadInto(slot, clip, { autoplay: false });
     // Decode the first frame, not just the metadata, so the entry screen hands
@@ -180,12 +216,44 @@
     }
   }
 
-  function schedulePrewarm(nextClip, delay = PREWARM_MS) {
+  // Prewarm starts only after the frame on screen is actually playing. During a
+  // network stall it is not worth competing for bandwidth with the current clip.
+  function schedulePrewarm(nextClip, delay = PREWARM_MS, video = null, token = 0) {
     clearTimeout(prewarmTimer);
     if (!nextClip) return;
-    prewarmTimer = setTimeout(() => {
-      warm(nextClip).catch(() => {});
-    }, delay);
+
+    const begin = () => {
+      if (token && token !== sequence) return;
+      clearTimeout(prewarmTimer);
+      prewarmTimer = setTimeout(() => {
+        if (token && token !== sequence) return;
+        if (showBusy) return;
+        warm(nextClip).catch(() => {});
+      }, delay);
+    };
+
+    if (!video || (video.readyState >= 3 && !video.paused)) {
+      begin();
+      return;
+    }
+
+    let settled = false;
+    const cleanup = () => {
+      settled = true;
+      clearTimeout(fallbackTimer);
+      video.removeEventListener('playing', onPlaying);
+    };
+    const onPlaying = () => {
+      if (settled) return;
+      cleanup();
+      begin();
+    };
+    const fallbackTimer = setTimeout(() => {
+      if (settled) return;
+      cleanup();
+      if (video.readyState >= 3 && !video.paused) begin();
+    }, 2500);
+    video.addEventListener('playing', onPlaying, { once: true });
   }
 
   async function show(clip, nextClip, options = {}) {
@@ -196,22 +264,37 @@
     if (currentClip && currentClip.id === clip.id && !options.force) {
       const live = videos[activeIndex];
       if (live && live.paused) live.play().catch(() => {});
-      schedulePrewarm(nextClip);
+      schedulePrewarm(nextClip, PREWARM_MS, live, sequence);
       return;
     }
 
+    // A new swipe always takes the sequence over. The old call is not allowed
+    // to touch the slots after this point, so showBusy can never stick and a
+    // fast double swipe cannot be swallowed by the previous transition.
     const token = ++sequence;
     showBusy = true;
+    const incomingIndex = 1 - activeIndex;
+    const incoming = videos[incomingIndex];
+    const outgoing = videos[activeIndex];
+
+    clearTimeout(fadeTimer);
+    hideForLoad(incoming);
+    incoming.style.setProperty('--player-fade-ms', `${fadeMs}ms`);
+
     try {
-      const incomingIndex = 1 - activeIndex;
-      const incoming = videos[incomingIndex];
-      const outgoing = videos[activeIndex];
+      // Start the network load, but never await the whole loadInto(): the
+      // visual hand-over only needs the first decoded frame.
+      loadInto(incoming, clip, { autoplay: true }).catch(() => {});
 
-      incoming.classList.remove('is-current', 'is-outgoing');
-      incoming.style.setProperty('--player-fade-ms', `${fadeMs}ms`);
-
-      await loadInto(incoming, clip, { autoplay: true });
+      await waitFor(incoming, 'loadeddata', FIRST_FRAME_MS);
       if (token !== sequence) return;
+
+      if (incoming.readyState < 2) {
+        // The 600 ms budget was spent on a slow first byte. Keep the old frame
+        // visible a little longer instead of revealing a black rectangle.
+        await waitFor(incoming, 'loadeddata', FRAME_GRACE_MS);
+        if (token !== sequence) return;
+      }
 
       if (fromMist) {
         // The exit from the mist never uncovers a half-decoded frame: wait for
@@ -223,22 +306,26 @@
         }
       }
 
-      incoming.classList.add('is-current');
-      outgoing.classList.remove('is-current');
-      outgoing.classList.add('is-outgoing');
+      // A frame that never decoded must not replace a living picture.
+      if (incoming.readyState < 2) return;
+      if (token !== sequence) return;
 
+      beginCrossfade(incoming, outgoing, fadeMs);
       activeIndex = incomingIndex;
       currentClip = clip;
 
       clearTimeout(fadeTimer);
+      // The outgoing frame stays fully visible underneath for exactly the
+      // crossfade plus one paint, then it is paused and retired.
       fadeTimer = setTimeout(() => {
+        if (token !== sequence) return;
         outgoing.classList.remove('is-outgoing');
         outgoing.pause();
       }, fadeMs + 60);
 
-      schedulePrewarm(nextClip, Math.max(PREWARM_MS, fadeMs + 40));
+      schedulePrewarm(nextClip, PREWARM_MS, incoming, token);
     } finally {
-      showBusy = false;
+      if (token === sequence) showBusy = false;
     }
   }
 
