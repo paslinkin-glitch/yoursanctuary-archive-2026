@@ -1,23 +1,27 @@
 /**
- * Yoursanctuary — the music tissue.
+ * Yoursanctuary — the music tissue, v7.
  *
  * Pure Web Audio API: one AudioContext, one decoded-buffer cache and one
  * GainNode voice at a time. No <audio> tags, no createMediaElementSource, no
- * oscillators, no compressor and no background preloading of the next MP3.
+ * oscillators, no background preloading of the next MP3.
  *
- * Thirteen clean velvet beds only — fog, water and rain. The low-frequency
- * `space-*` drones are gone, and a 95 Hz highpass sits between the bus and the
- * destination so a phone speaker never hums or booms. A track keeps breathing
- * across frames of the same sound category for at most five frames; a category
- * change (or the fifth frame) is a soft crossfade to MUSIC_GAIN 0.24. Every
- * previous voice is stopped and disconnected after its fade, so two beds can
- * never sound at once. iOS Safari is unlocked synchronously from the caller's
- * gesture.
+ * Six clean 20-second beds, built in the cloud into `audio-v2/`: sea (water),
+ * forest (fog, rain) and warm muted piano (road, space, city, fire, people).
+ * The old `audio/` prefix stays online untouched, and only ever serves as a
+ * quiet fallback if a v2 object is unreachable.
+ *
+ * The bus runs through a 150 Hz highpass (Q 0.75) and a gentle compressor
+ * (threshold -14 dB, ratio 4) before the destination, so a phone speaker never
+ * hums or booms and a fast swipe never clips. MUSIC_GAIN is 0.28.
+ *
+ * startVoice() waits for the new bed to be downloaded and decoded *before* it
+ * fades the previous one: rapid swipes crossfade bed to bed, never into silence.
+ * iOS Safari is unlocked synchronously from the caller's gesture.
  */
 (() => {
   'use strict';
 
-  const MUSIC_GAIN = 0.24;
+  const MUSIC_GAIN = 0.28;
   const HOLD_LEVEL = 0.45;
   const STORY_START_LEVEL = 0.45;
   const CROSSFADE_OUT = 0.8;
@@ -27,74 +31,121 @@
   const SAME_CATEGORY_LIMIT = 5;
   const ANTI_REPEAT = 16;
   const FINALE_FACTORS = [0.82, 0.65, 0.48];
-  const AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
+  // `https://twcstorage.ru` (apex) has no A/AAAA record: the only public host
+  // that resolves is the S3 endpoint, with the bucket in the path. The beds
+  // themselves live in the cloud-built audio-v2/ prefix.
+  const AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-v2/';
+  const AUDIO_LEGACY_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
 
   const LIVE_AUDIO_TRACKS = [
-    { id: 'fog-01', category: 'fog', url: `${AUDIO_BASE}fog-01.mp3` },
-    { id: 'fog-02', category: 'fog', url: `${AUDIO_BASE}fog-02.mp3` },
-    { id: 'fog-03', category: 'fog', url: `${AUDIO_BASE}fog-03.mp3` },
-    { id: 'fog-04', category: 'fog', url: `${AUDIO_BASE}fog-04.mp3` },
-    { id: 'fog-05', category: 'fog', url: `${AUDIO_BASE}fog-05.mp3` },
-    { id: 'water-01', category: 'water', url: `${AUDIO_BASE}water-01.mp3` },
-    { id: 'water-02', category: 'water', url: `${AUDIO_BASE}water-02.mp3` },
-    { id: 'water-03', category: 'water', url: `${AUDIO_BASE}water-03.mp3` },
-    { id: 'water-04', category: 'water', url: `${AUDIO_BASE}water-04.mp3` },
-    { id: 'rain-01', category: 'rain', url: `${AUDIO_BASE}rain-01.mp3` },
-    { id: 'rain-02', category: 'rain', url: `${AUDIO_BASE}rain-02.mp3` },
-    { id: 'rain-03', category: 'rain', url: `${AUDIO_BASE}rain-03.mp3` },
-    { id: 'rain-04', category: 'rain', url: `${AUDIO_BASE}rain-04.mp3` },
+    {
+      id: 'sea-01',
+      category: 'water',
+      categories: ['water'],
+      url: `${AUDIO_BASE}sea-01.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}water-01.mp3`,
+    },
+    {
+      id: 'sea-02',
+      category: 'water',
+      categories: ['water'],
+      url: `${AUDIO_BASE}sea-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}water-02.mp3`,
+    },
+    {
+      id: 'forest-01',
+      category: 'fog',
+      categories: ['fog'],
+      url: `${AUDIO_BASE}forest-01.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-01.mp3`,
+    },
+    {
+      id: 'forest-02',
+      category: 'rain',
+      categories: ['rain'],
+      url: `${AUDIO_BASE}forest-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}rain-01.mp3`,
+    },
+    {
+      id: 'piano-01',
+      category: 'road',
+      categories: ['road', 'space', 'city', 'fire', 'people'],
+      url: `${AUDIO_BASE}piano-01.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-02.mp3`,
+    },
+    {
+      id: 'piano-02',
+      category: 'road',
+      categories: ['road', 'space', 'city', 'fire', 'people'],
+      url: `${AUDIO_BASE}piano-02.mp3`,
+      legacy: `${AUDIO_LEGACY_BASE}fog-03.mp3`,
+    },
   ];
 
-  // Fire crackle, voices, street noise and the low space drones are gone from
-  // the pool. Older catalogs still name those textures, so every removed family
-  // folds softly into the fog and water beds instead of falling silent — and
-  // never back into a track that hums on a phone speaker.
+  // Older catalogs still name the removed families. Every identifier folds onto
+  // one of the six beds of the same world — water stays water, fog and rain stay
+  // the forest, and everything warm and human becomes the piano — so a frame can
+  // never open in silence.
   const TRACK_ALIASES = {
-    'city-01': 'fog-01',
-    'city-02': 'fog-02',
-    'city-03': 'fog-03',
-    'city-04': 'fog-04',
-    'fire-01': 'fog-01',
-    'fire-02': 'fog-02',
-    'fire-03': 'fog-03',
-    'people-01': 'water-01',
-    'people-02': 'water-02',
-    'people-03': 'water-03',
-    'road-01': 'water-01',
-    'road-02': 'water-02',
-    'road-03': 'water-03',
-    'road-04': 'water-04',
-    'space-01': 'fog-05',
-    'space-02': 'water-04',
-    'space-03': 'fog-04',
-    // Fourteen legacy identifiers folded onto real files of the same family,
-    // so an older catalog can never open a frame in silence.
-    'fog-06': 'fog-01',
-    'fog-07': 'fog-02',
-    'fog-08': 'fog-03',
-    'fog-09': 'fog-04',
-    'rain-05': 'rain-01',
-    'rain-06': 'rain-02',
-    'road-05': 'water-02',
-    'road-06': 'water-03',
-    'space-04': 'fog-02',
-    'space-05': 'water-01',
-    'water-05': 'water-01',
-    'water-06': 'water-02',
-    'water-07': 'water-03',
-    'water-08': 'water-04',
+    'water-01': 'sea-01',
+    'water-02': 'sea-02',
+    'water-03': 'sea-01',
+    'water-04': 'sea-02',
+    'water-05': 'sea-01',
+    'water-06': 'sea-02',
+    'water-07': 'sea-01',
+    'water-08': 'sea-02',
+    'fog-01': 'forest-01',
+    'fog-02': 'forest-01',
+    'fog-03': 'forest-01',
+    'fog-04': 'forest-01',
+    'fog-05': 'forest-01',
+    'fog-06': 'forest-01',
+    'fog-07': 'forest-01',
+    'fog-08': 'forest-01',
+    'fog-09': 'forest-01',
+    'rain-01': 'forest-02',
+    'rain-02': 'forest-02',
+    'rain-03': 'forest-02',
+    'rain-04': 'forest-02',
+    'rain-05': 'forest-02',
+    'rain-06': 'forest-02',
+    'city-01': 'piano-01',
+    'city-02': 'piano-02',
+    'city-03': 'piano-01',
+    'city-04': 'piano-02',
+    'fire-01': 'piano-01',
+    'fire-02': 'piano-02',
+    'fire-03': 'piano-01',
+    'people-01': 'piano-02',
+    'people-02': 'piano-01',
+    'people-03': 'piano-02',
+    'road-01': 'piano-01',
+    'road-02': 'piano-02',
+    'road-03': 'piano-01',
+    'road-04': 'piano-02',
+    'road-05': 'piano-01',
+    'road-06': 'piano-02',
+    'space-01': 'piano-02',
+    'space-02': 'piano-01',
+    'space-03': 'piano-02',
+    'space-04': 'piano-01',
+    'space-05': 'piano-02',
   };
 
   const TRACKS_BY_ID = new Map(LIVE_AUDIO_TRACKS.map((track) => [track.id, track]));
   const TRACKS_BY_CATEGORY = new Map();
   LIVE_AUDIO_TRACKS.forEach((track) => {
-    if (!TRACKS_BY_CATEGORY.has(track.category)) TRACKS_BY_CATEGORY.set(track.category, []);
-    TRACKS_BY_CATEGORY.get(track.category).push(track);
+    track.categories.forEach((category) => {
+      if (!TRACKS_BY_CATEGORY.has(category)) TRACKS_BY_CATEGORY.set(category, []);
+      TRACKS_BY_CATEGORY.get(category).push(track);
+    });
   });
 
   let ctx = null;
   let bus = null;
   let highpass = null;
+  let compressor = null;
   let voice = null; // { source, gain, track }
   const activeVoices = [];
   let currentCategory = '';
@@ -115,15 +166,24 @@
     ctx = new AudioContextClass();
     bus = ctx.createGain();
     bus.gain.value = 1;
-    // A studio highpass at 95 Hz: it cuts the rumble and the boom that a phone
-    // speaker renders as a low hum, while every fog, water and rain bed keeps
-    // its body. Q 0.7 keeps the slope gentle and free of resonance.
+    // A studio highpass at 150 Hz: it cuts the rumble and the boom that a phone
+    // speaker renders as a low hum, while every sea, forest and piano bed keeps
+    // its body. Q 0.75 keeps the slope gentle and free of resonance.
     highpass = ctx.createBiquadFilter();
     highpass.type = 'highpass';
-    highpass.frequency.value = 95;
-    highpass.Q.value = 0.7;
+    highpass.frequency.value = 150;
+    highpass.Q.value = 0.75;
+    // A gentle safety compressor: a fast swipe that briefly overlaps two beds
+    // can never clip, and the quiet beds stay even at low volume.
+    compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -14;
+    compressor.knee.value = 24;
+    compressor.ratio.value = 4;
+    compressor.attack.value = 0.01;
+    compressor.release.value = 0.25;
     bus.connect(highpass);
-    highpass.connect(ctx.destination);
+    highpass.connect(compressor);
+    compressor.connect(ctx.destination);
     return ctx;
   }
 
@@ -202,15 +262,28 @@
     return value;
   }
 
+  async function fetchAudio(url) {
+    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (!response.ok) throw new Error(`audio ${response.status}`);
+    return response.arrayBuffer();
+  }
+
   async function loadBuffer(track) {
     if (!track || !ctx) return null;
     const cached = touchCache(track.id);
     if (cached) return cached;
     if (failedIds.has(track.id)) return null;
     try {
-      const response = await fetch(track.url, { mode: 'cors', credentials: 'omit' });
-      if (!response.ok) throw new Error(`audio ${response.status}`);
-      const bytes = await response.arrayBuffer();
+      let bytes = null;
+      try {
+        bytes = await fetchAudio(track.url);
+      } catch (_) {
+        // The cloud build writes audio-v2/. If that object is ever unreachable,
+        // the untouched legacy bed of the same world keeps the frame from
+        // falling silent instead of leaving a hole in the sound.
+        if (!track.legacy) throw _;
+        bytes = await fetchAudio(track.legacy);
+      }
       const buffer = await ctx.decodeAudioData(bytes);
       bufferCache.set(track.id, buffer);
       while (bufferCache.size > MAX_BUFFERS) {
@@ -255,25 +328,41 @@
     return source[Math.floor(Math.random() * source.length)];
   }
 
+  // The voice bookkeeping lives on the *clip's* category, while the file lives
+  // on the bed. One piano bed can therefore answer road, space, city, fire and
+  // people, and still hand over when the world of the frame changes.
+  function withCategory(track, category) {
+    if (!track) return null;
+    const wanted =
+      category && track.categories.includes(category) ? category : track.category;
+    return { ...track, category: wanted };
+  }
+
   function resolveTrack(clip) {
+    const clipCategory = String((clip && clip.soundCategory) || '').toLowerCase();
     const requestedId = liveTrackIdFor(clip && clip.trackId);
     const requested = TRACKS_BY_ID.get(requestedId);
     if (requested) {
-      if (isRecent(requested.id)) {
-        const alternative = pickAlternative(requested.category, requested.id);
-        if (alternative) return alternative;
+      const shaped = withCategory(requested, clipCategory);
+      if (isRecent(shaped.id)) {
+        const alternative = pickAlternative(shaped.category, shaped.id);
+        if (alternative) return withCategory(alternative, clipCategory);
       }
-      return requested;
+      return shaped;
     }
-    const category = String((clip && clip.soundCategory) || '').toLowerCase();
-    const pool = poolFor(category);
+    const pool = poolFor(clipCategory);
     if (pool.length) {
       const fresh = pool.filter((track) => !isRecent(track.id));
       const source = fresh.length ? fresh : pool;
-      return source[Math.floor(Math.random() * source.length)];
+      return withCategory(
+        source[Math.floor(Math.random() * source.length)],
+        clipCategory
+      );
     }
     const fallbackPool = LIVE_AUDIO_TRACKS.filter((track) => !isRecent(track.id));
-    return fallbackPool[Math.floor(Math.random() * fallbackPool.length)] || LIVE_AUDIO_TRACKS[0];
+    const fallback =
+      fallbackPool[Math.floor(Math.random() * fallbackPool.length)] || LIVE_AUDIO_TRACKS[0];
+    return withCategory(fallback, clipCategory);
   }
 
   function factorFor(index, total) {
@@ -314,27 +403,31 @@
   async function startVoice(track) {
     if (!ctx || !track) return;
     const token = ++playToken;
-    // Every voice already sounding starts its fade on this tick and is stopped
-    // and disconnected for good when the fade ends. A fast swipe can therefore
-    // never leave two beds playing under one frame.
-    retireAllVoices(CROSSFADE_OUT);
-    voice = null;
-    currentCategory = '';
 
+    // 1. Make the new bed ready first. The bed that is already sounding keeps
+    // playing at full level while this download and decode happens, so a fast
+    // swipe never dips into silence.
     let buffer = await loadBuffer(track);
+    if (token !== playToken) return;
     if (!buffer) {
-      const fallback = TRACKS_BY_ID.get('fog-01');
+      const fallback = TRACKS_BY_ID.get('forest-01');
       if (fallback && fallback.id !== track.id) buffer = await loadBuffer(fallback);
+      if (token !== playToken) return;
       if (!buffer) {
-        const fallbackTwo = TRACKS_BY_ID.get('water-01');
-        if (fallbackTwo && fallbackTwo.id !== track.id) buffer = await loadBuffer(fallbackTwo);
+        const fallbackTwo = TRACKS_BY_ID.get('sea-01');
+        if (fallbackTwo && fallbackTwo.id !== track.id) {
+          buffer = await loadBuffer(fallbackTwo);
+        }
+        if (token !== playToken) return;
       }
     }
-    // A newer request superseded this one while the MP3 was loading: the newer
-    // voice is the only one allowed to exist.
-    if (token !== playToken) return;
     if (!buffer || !ctx) return;
 
+    // 2. Only now, with the new buffer decoded and ready to start, the previous
+    // voice fades out over 0.8 s and is stopped for good after its fade. The two
+    // beds cross at constant level, so picture, sound and text still land on the
+    // same frame — and two beds can never sound forever under one frame.
+    const previous = voice;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -343,18 +436,28 @@
     source.connect(gain);
     gain.connect(bus);
     const entry = { source, gain, track };
+    try {
+      source.start(0);
+    } catch (_) {
+      try {
+        source.disconnect();
+      } catch (__) {
+        /* already disconnected */
+      }
+      try {
+        gain.disconnect();
+      } catch (__) {
+        /* already disconnected */
+      }
+      return;
+    }
     activeVoices.push(entry);
     voice = entry;
     currentCategory = track.category;
     framesOnTrack = 1;
     pushRecent(track.id);
-    try {
-      source.start(0);
-    } catch (_) {
-      retireVoice(entry, 0);
-      return;
-    }
     rampGain(gain, targetGain(), CROSSFADE_IN);
+    if (previous && previous !== entry) retireVoice(previous, CROSSFADE_OUT);
   }
 
   function playFor(clip, meta = {}) {
@@ -378,7 +481,9 @@
 
     let nextTrack = track;
     if (voice && currentCategory === track.category && framesOnTrack >= SAME_CATEGORY_LIMIT) {
-      nextTrack = pickAlternative(track.category, voice.track.id) || track;
+      nextTrack =
+        withCategory(pickAlternative(track.category, voice.track.id), track.category) ||
+        track;
     }
     startVoice(nextTrack).catch(() => {});
   }

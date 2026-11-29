@@ -202,6 +202,17 @@
   const mist = window.SanctuaryMist;
   const audio = window.SanctuaryAudio;
 
+  // One synchronous unlock for every way into the space: the entry button, the
+  // quiet browser link, the entry swipe and the first touch on the stage. iOS
+  // Safari only honours AudioContext.resume() inside the gesture itself, so this
+  // must never be deferred to a promise, a rAF callback or a timer.
+  function primeAudio() {
+    if (!audio) return;
+    audio.unlock();
+    audio.primeAudioGesture();
+    audio.enableSoundscape();
+  }
+
   const giftMode = new URLSearchParams(window.location.search).get('gift') === '1';
   const standalone =
     window.matchMedia('(display-mode: standalone)').matches ||
@@ -991,6 +1002,13 @@
     const dwell = performance.now() - shownAt;
     if (dwell > 0 && dwell < 10 * 60 * 1000) metrics.dwell.push(dwell);
     pos = index;
+    // A swipe out of the threshold frame must never leave the mist pending: the
+    // clean-frame timer is disarmed here and any running fog is stopped, so a
+    // stale flag can never swallow the next gesture.
+    mistPending = false;
+    if (index !== threshold && mist && mistBusy()) {
+      mist.stop();
+    }
     // No queue and no debounce: renderFrame() calls player.show() and
     // audio.playFor() for path[pos] right here, whatever state the previous
     // transition is in. A fast swipe always lands picture, sound and text on the
@@ -1147,11 +1165,7 @@
   function enterSpace() {
     if (entered) return;
     entered = true;
-    if (audio) {
-      audio.unlock();
-      audio.primeAudioGesture();
-      audio.enableSoundscape();
-    }
+    primeAudio();
     if (entryAnimator) entryAnimator.stop();
     dom.stage.hidden = false;
     // The stage stays veiled until the warmed frame is actually decoded, so a
@@ -1194,21 +1208,14 @@
       button.addEventListener('click', () => applyLanguage(button.dataset.lang));
     });
 
-    function unlockAudio() {
-      if (!audio) return;
-      audio.unlock();
-      audio.primeAudioGesture();
-      audio.enableSoundscape();
-    }
-
     if (dom.enterBtn) {
       dom.enterBtn.addEventListener('pointerdown', () => {
-        if (audio) audio.unlock();
+        primeAudio();
       });
       dom.enterBtn.addEventListener('click', () => {
         // The audio context is unlocked synchronously inside the gesture, before
         // any install dialog can take the user out of it.
-        unlockAudio();
+        primeAudio();
         // In the installed app the button is the door.
         if (standalone) {
           enterSpace();
@@ -1230,8 +1237,11 @@
 
     // The quiet second way in: the space still opens in a plain browser tab.
     if (dom.webContinue) {
+      dom.webContinue.addEventListener('pointerdown', () => {
+        primeAudio();
+      });
       dom.webContinue.addEventListener('click', () => {
-        unlockAudio();
+        primeAudio();
         hideInstallGuide();
         enterSpace();
       });
@@ -1245,6 +1255,16 @@
     // mousedown / mouseup with exactly the same geometry.
     let gesture = null;
     let lastTouchAt = 0;
+    let stagePrimed = false;
+
+    // The first touch or press on the stage unlocks the sound even when the
+    // entry button was skipped: a restored session, a gift link, a back/forward
+    // return. It runs synchronously inside the gesture, before any work.
+    function primeStageAudio() {
+      if (stagePrimed) return;
+      stagePrimed = true;
+      primeAudio();
+    }
 
     function canStartGesture() {
       return entered && !finaleOpen && !mistBusy() && !mistPending;
@@ -1252,10 +1272,6 @@
 
     function startGesture(x, y) {
       if (!canStartGesture()) return;
-      if (audio && !audio.unlocked) {
-        audio.unlock();
-        audio.enableSoundscape();
-      }
       gesture = { x, y, at: performance.now(), moved: false };
       wake();
       clearTimeout(holdTimer);
@@ -1302,6 +1318,7 @@
       'touchstart',
       (event) => {
         lastTouchAt = performance.now();
+        primeStageAudio();
         // A second finger abandons the swipe instead of fighting the first one.
         if (event.touches.length > 1) {
           cancelGesture();
@@ -1339,6 +1356,7 @@
 
     dom.stage.addEventListener('mousedown', (event) => {
       if (event.button !== 0) return;
+      primeStageAudio();
       // Phones synthesise mouse events after a touch; a delayed synthetic
       // mouseup would otherwise arm the hold timer for a few milliseconds.
       if (performance.now() - lastTouchAt < 900) return;
@@ -1635,6 +1653,8 @@
     finaleOpen = false;
     entered = false;
     resetSession();
+    // A restart must never inherit a half-faded stage from the finale entry.
+    dom.stage.style.opacity = '1';
     dom.stage.hidden = true;
     dom.entry.hidden = false;
     dom.entry.classList.remove('is-open');
