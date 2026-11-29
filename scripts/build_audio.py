@@ -474,8 +474,10 @@ def synth_piano(graph: Graph, track: Track) -> str:
 
     chords = PIANO_CHORDS[track.id]
     segment = SOURCE_SECONDS / len(chords)
+    # A slow, warm decay: the chord is still at ~-35 dB when the next one enters,
+    # so the bed breathes as one continuous pad instead of a plucked pulse.
     gain = 0.075 if track.variant == 0 else 0.065
-    decay = 1.20 if track.variant == 0 else 0.98
+    decay = 0.75 if track.variant == 0 else 0.68
     segments: list[str] = []
     for frequencies in chords:
         expression = chord_expression(frequencies, gain, decay)
@@ -484,7 +486,15 @@ def synth_piano(graph: Graph, track: Track) -> str:
             f":duration={segment:.6f}",
             hint="p",
         )
-        segments.append(source)
+        # The chord is already ~-35 dB here; this 200 ms release only removes the
+        # step into the next chord, it never shortens the audible tail.
+        segments.append(
+            graph.apply(
+                source,
+                f"afade=t=out:st={segment - 0.2:.3f}:d=0.2",
+                hint="seg",
+            )
+        )
     joined = graph.merge(
         segments, f"concat=n={len(segments)}:v=0:a=1", hint="ch"
     )
