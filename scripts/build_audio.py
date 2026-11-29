@@ -43,8 +43,10 @@ Environment for the upload step::
 from __future__ import annotations
 
 import argparse
+import array
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -774,6 +776,8 @@ def measure_dynamics(path: Path) -> dict[str, float]:
 
     The 0.11 Hz swell is the point of these beds, so the build proves it is still
     there in the delivered file instead of trusting the loudness target alone.
+    The swell is measured on the decoded samples (8 kHz mono is plenty for a
+    9-second envelope) rather than parsed out of a running status line.
     """
 
     ebur = run(
@@ -793,42 +797,53 @@ def measure_dynamics(path: Path) -> dict[str, float]:
     )
     text = ebur.stderr or ""
 
-    def pick(pattern: str) -> float:
-        match = re.search(pattern, text)
-        return float(match.group(1)) if match else -1.0
+    def last(pattern: str) -> float:
+        matches = re.findall(pattern, text)
+        return float(matches[-1]) if matches else -1.0
 
-    frames = run(
+    pcm = path.with_suffix(".swell.pcm")
+    run(
         [
             which_ffmpeg(),
             "-hide_banner",
-            "-nostats",
+            "-loglevel",
+            "error",
+            "-y",
             "-i",
             str(path),
-            "-af",
-            "asetnsamples=n=44100,astats=metadata=0:reset=1",
+            "-ac",
+            "1",
+            "-ar",
+            "8000",
             "-f",
-            "null",
-            "-",
-        ],
-        capture=True,
+            "s16le",
+            "-acodec",
+            "pcm_s16le",
+            str(pcm),
+        ]
     )
-    values: list[float] = []
-    for chunk in (frames.stderr or "").split("Overall")[1:]:
-        match = re.search(r"RMS level dB:\s*(-?[\d.]+)", chunk)
-        if match:
-            values.append(float(match.group(1)))
+    samples = array.array("h")
+    samples.frombytes(pcm.read_bytes())
+    pcm.unlink(missing_ok=True)
+
+    window = 8000  # one second
+    levels: list[float] = []
+    for start in range(0, len(samples) - window + 1, window):
+        chunk = samples[start : start + window]
+        power = sum(float(value) * float(value) for value in chunk) / window
+        levels.append(20.0 * math.log10(math.sqrt(power)) if power > 0 else -120.0)
 
     spread = 0.0
-    if len(values) >= 4:
-        values.sort()
-        low = values[max(0, int(len(values) * 0.1))]
-        high = values[min(len(values) - 1, int(len(values) * 0.9))]
+    if len(levels) >= 4:
+        levels.sort()
+        low = levels[max(0, int(len(levels) * 0.1))]
+        high = levels[min(len(levels) - 1, int(len(levels) * 0.9))]
         spread = high - low
 
     return {
-        "lra": pick(r"LRA:\s*(-?[\d.]+)\s*LU"),
-        "lra_low": pick(r"LRA low:\s*(-?[\d.]+)\s*LUFS"),
-        "lra_high": pick(r"LRA high:\s*(-?[\d.]+)\s*LUFS"),
+        "lra": last(r"LRA:\s*(-?[\d.]+)\s*LU"),
+        "lra_low": last(r"LRA low:\s*(-?[\d.]+)\s*LUFS"),
+        "lra_high": last(r"LRA high:\s*(-?[\d.]+)\s*LUFS"),
         "rms_spread_db": round(spread, 2),
     }
 
