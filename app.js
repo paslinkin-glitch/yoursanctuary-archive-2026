@@ -248,7 +248,6 @@
   let idleTimer = 0;
   let finaleTimer = 0;
   let holdTimer = 0;
-  let warmNextTimer = 0;
   let holdStartedAt = 0;
   let wheelLockedAt = 0;
   let deferredPrompt = null;
@@ -435,6 +434,69 @@
     return result.filter(Boolean);
   }
 
+  // The device class is decided once, exactly as player.js decides it: every
+  // phone and tablet streams the 720p twin, every desktop the 1080p studio file.
+  function isMobileDevice() {
+    try {
+      const ua = navigator.userAgent || '';
+      if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
+      if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
+      return (
+        window.matchMedia('(pointer: coarse)').matches &&
+        window.matchMedia('(hover: none)').matches
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // A phone streams size720 (~2.1 MB), so the opening frame is chosen by the
+  // weight the device will really download. Only the five lightest shadow
+  // scenes are candidates; on the current ten-scene catalog that is simply the
+  // lightest one.
+  const OPENING_MOBILE_MAX_BYTES = 2450000;
+  const OPENING_LIGHT_COUNT = 5;
+
+  function instantOpeningPool() {
+    const pool = [];
+    for (const clip of CLIPS) {
+      if (!clip || !clip.id || clip.invalid) continue;
+      if (!(clip.url720 || clip.url1080 || clip.url)) continue;
+      if (stageKey(clip) !== 'shadow') continue;
+      const weight = Number(clip.size720) || Number(clip.size);
+      if (!Number.isFinite(weight) || weight <= 0) continue;
+      if (weight > OPENING_MOBILE_MAX_BYTES) continue;
+      pool.push({ clip, weight });
+    }
+    pool.sort((a, b) => a.weight - b.weight);
+    return pool.slice(0, OPENING_LIGHT_COUNT);
+  }
+
+  // Pin the lightest 720p scene to path[0] so the first frame opens the instant
+  // the entry gesture ends. The mist threshold and the anchored finale keep
+  // their seats: only a free seat may trade places with the opening frame.
+  function pinInstantOpeningClip(session) {
+    if (!isMobileDevice() || !Array.isArray(session) || session.length < 2) return session;
+    const pool = instantOpeningPool();
+    if (!pool.length) return session;
+    const indexOf = (clip) => session.findIndex((entry) => entry && entry.id === clip.id);
+    for (const candidate of pool) {
+      const at = indexOf(candidate.clip);
+      if (at === 0) return session;
+      if (at > 0 && at !== threshold && at !== session.length - 1) {
+        const opening = session[0];
+        session[0] = session[at];
+        session[at] = opening;
+        return session;
+      }
+    }
+    // The light scene is not in this plan at all: replace the opening frame, so
+    // the session keeps its length, its threshold fog and its finale.
+    const absent = pool.find((candidate) => indexOf(candidate.clip) < 0);
+    if (absent) session[0] = absent.clip;
+    return session;
+  }
+
   function ensureFogAtThreshold(session, index) {
     if (!session.length) return session;
     const at = Math.max(0, Math.min(index, session.length - 1));
@@ -479,6 +541,9 @@
     // The horizon and light close the passage, then the mist picks the forest.
     ensureFinaleAtEnd(path);
     ensureFogAtThreshold(path, threshold);
+    // On a phone the lightest 720p frame opens the session, so the first image
+    // is already buffered when the entry gesture ends.
+    path = pinInstantOpeningClip(path);
     pos = 0;
     mistPending = false;
     mistUsed = false;
@@ -970,18 +1035,9 @@
       }
     }
     // The sound and the words hand over on the same tick as the picture: a
-    // swipe can never leave the old track playing under the new frame.
+    // swipe can never leave the old track playing under the new frame. Nothing
+    // is preloaded in the background — the whole 4G channel belongs to video.
     if (audio) audio.playFor(clip, { index: pos, total: path.length });
-    // Only one bed is warmed, only after the current video has had 2.5 s to
-    // itself. The old entry-time sweep of all beds competed with the video
-    // download and made the first frames slow.
-    clearTimeout(warmNextTimer);
-    if (audio && typeof audio.warmNext === 'function' && path[pos + 1]) {
-      warmNextTimer = setTimeout(() => {
-        if (!entered || finaleOpen) return;
-        audio.warmNext(path[pos + 1]);
-      }, 2500);
-    }
     // The threshold frame opens inside its own fog: the canvas is painted
     // before the caption is allowed to appear, so nothing glows underneath.
     if (
@@ -1184,9 +1240,9 @@
     dom.stage.style.opacity = '0';
     pos = 0;
     const firstFrame = renderFrame();
-    // No background sweep of the audio library here. The first bed streams on
-    // demand, and renderFrame() warms exactly one next bed 2.5 s later, so the
-    // video always gets the network first.
+    // No background sweep of the audio library here or later: the first bed
+    // streams on demand and every next bed waits for its swipe, so the video
+    // download always owns the 4G channel.
     const reveal = () => {
       if (!entered) return;
       dom.stage.style.opacity = '1';

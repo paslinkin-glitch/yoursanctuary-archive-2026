@@ -1,401 +1,585 @@
-/**
- * Yoursanctuary — the two-slot video stream.
+/* Yoursanctuary — SanctuaryPlayer (v10, production v140 mechanics restored).
  *
- * Exactly two <video> nodes live in .video-slots. This module owns both of
- * them: it picks the stream for the network, warms the first frame, runs the
- * 320 ms crossfade, the 950 ms exit from the interactive mist scene and the
- * programmatic 7 s loop. app.js never touches a <video> element; it only calls
- * warm() and show().
+ * One small isolated video layer. It owns exactly two <video> elements and no
+ * poster image: the stream itself is the picture, from the very first frame.
  *
- * No poster images, no Blob preloading, no CSS filters on the video nodes.
- * A frame is a live stream from its first visible moment.
+ *   #playerCurrent (or #playerNext)  the frame on screen, z-index 2
+ *   the other slot                   the frame warming up, z-index 1
+ *
+ * One show(clip, nextClip, opts) does:
+ *   1. pick the source by device class and never by the current link: every
+ *      phone / tablet gets the compact 720p twin (url720, 1.37-2.15 MB,
+ *      720x1280) so a 4G session never stalls, every desktop gets the full
+ *      1080p studio file (url1080). The level is decided once per device, so
+ *      it cannot jump in the middle of a session;
+ *   2. if the hidden slot already holds that source, promote it — the outgoing
+ *      frame stays visible underneath while the new one breathes in over
+ *      320 ms of pure opacity (no transform, filter or black curtain);
+ *   3. otherwise load the source into the hidden slot, keep playing whatever is
+ *      on screen, and swap the moment the new frame reports loadeddata/playing;
+ *   4. once the visible clip really plays, fetch nextClip into the hidden slot
+ *      after 360 ms, so a prewarm never steals the channel from the frame that
+ *      is on screen.
+ *
+ * warm(clip) preloads the very first frame into #playerCurrent while the entry
+ * screen is still up, so the swipe up opens a live picture, not a buffer.
+ *
+ * The mist handoff asks show() for fadeMs 950 / opts.fromMist and never reveals
+ * a frame below readyState 2, re-checking twice at 450 ms.
+ *
+ * Public surface (window.SanctuaryPlayer):
+ *   show(clip, nextClip, opts)  warm(clip)  setRate(rate)  setHold(on)
+ *   setIdle(on)  pause()  resume()  duration()  snapshot()  destroy()
+ *   sourceFor(clip)  isMobileDevice()  onLoop(clip)  init()
  */
-(() => {
+(function () {
   'use strict';
 
-  const FADE_MS = 320;
-  const MIST_FADE_MS = 950;
-  const PREWARM_MS = 360;
-  const READY_STEP_MS = 450;
-  const READY_STEPS = 2;
-  // A swipe never waits for a full network load before the picture changes:
-  // it waits at most 600 ms for the first decoded frame, then falls back to a
-  // 2.5 s grace for a slow first byte while the old frame stays visible.
-  const FIRST_FRAME_MS = 600;
-  const FRAME_GRACE_MS = 2500;
-  const LOOP_EDGE = 0.15;
-  const LOOP_START = 0.04;
-  const HOLD_RATE = 0.45;
-  const IDLE_RATE = 0.82;
-  const LOAD_TIMEOUT_MS = 4200;
+  var LOOP_EDGE = 0.15;
+  var LOOP_START = 0.04;
+  var FADE_MS = 320;
+  // The outgoing slot is released 40 ms after the 320 ms fade, so the next
+  // frame starts warming ~300 ms earlier than it would after a long handoff.
+  var HANDOFF_MS = FADE_MS + 40;
+  // The mist story hands over with a silk 950 ms dissolve. Even there the new
+  // frame is only promoted at readyState >= 2, re-checked at 450 and 900 ms.
+  var MIST_FADE_MS = 950;
+  var MIST_READY_MS = 450;
+  var MIST_READY_STEPS = 2;
+  var HOLD_RATE = 0.45;
+  var IDLE_RATE = 0.82;
 
-  const videos = [
-    document.getElementById('playerCurrent'),
-    document.getElementById('playerNext'),
-  ].filter(Boolean);
+  var current = null;
+  var next = null;
+  var currentSrc = '';
+  var nextSrc = '';
+  var currentClip = null;
+  var nextClip = null;
+  var pending = null;
+  var pendingSrc = '';
+  var pendingFadeMs = FADE_MS;
+  var activeFadeMs = FADE_MS;
+  var currentFadeMs = FADE_MS;
+  var currentShowPending = false;
+  var rate = 1;
+  var held = false;
+  var idle = false;
+  var ready = false;
+  var destroyed = false;
+  var warmTimer = 0;
+  var handoffTimer = 0;
+  var coldTimer = 0;
+  var showWaiters = [];
+  var mobile = detectMobile();
 
-  if (videos.length < 2) {
-    window.SanctuaryPlayer = {
-      warm() {},
-      show() {},
-      setHold() {},
-      setIdle() {},
-      pause() {},
-      get current() { return null; },
-      isCellularOrConstrained: () => false,
-    };
-    return;
+  var api = {
+    ready: false,
+    onLoop: null,
+    show: show,
+    warm: warm,
+    setRate: setRate,
+    setHold: setHold,
+    setIdle: setIdle,
+    pause: pause,
+    resume: resume,
+    duration: duration,
+    snapshot: snapshot,
+    destroy: destroy,
+    init: init,
+    sourceFor: sourceFor,
+    isMobileDevice: detectMobile,
+  };
+  window.SanctuaryPlayer = api;
+
+  // The device decides the level, once, for the whole session. navigator.
+  // connection is deliberately not consulted: iOS Safari does not expose it,
+  // and a phone that reports nothing was pulling the heavy 1080p file over 4G.
+  function detectMobile() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
+      // iPadOS reports itself as MacIntel, but only a touch screen has more
+      // than one touch point.
+      if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
+      // Any other phone or tablet that advertises a coarse, non-hovering
+      // pointer gets the light stream as well. A desktop keeps the studio file.
+      return (
+        window.matchMedia('(pointer: coarse)').matches &&
+        window.matchMedia('(hover: none)').matches
+      );
+    } catch (_) {
+      return false;
+    }
   }
 
-  videos.forEach((video) => {
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.setAttribute('muted', '');
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-    if ('disablePictureInPicture' in video) video.disablePictureInPicture = true;
-    video.addEventListener('timeupdate', onTimeUpdate);
-    video.addEventListener('ended', onEnded);
-    video.addEventListener('error', onVideoError);
-  });
-
-  let activeIndex = 0;
-  let currentClip = null;
-  let held = false;
-  let idle = false;
-  let sequence = 0;
-  let showBusy = false;
-  let prewarmTimer = 0;
-  let fadeTimer = 0;
-
-  function isCellularOrConstrained() {
-    const connection =
-      navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (!connection) return false;
-    if (connection.saveData) return true;
-    const type = String(connection.type || '').toLowerCase();
-    if (type === 'cellular') return true;
-    const effective = String(connection.effectiveType || '').toLowerCase();
-    return effective === 'slow-2g' || effective === '2g' || effective === '3g';
+  function levelOf(src) {
+    // /mp4-720/, /mp4-720-4k/ and /mp4-720-px/ are all the light stream.
+    return /\/mp4-720(?:-[a-z0-9]+)?\//.test(String(src || '')) ? '720' : '1080';
   }
 
   function sourceFor(clip) {
     if (!clip) return '';
-    if (isCellularOrConstrained()) {
-      return clip.url720 || clip.url1080 || clip.url || '';
-    }
+    if (mobile) return clip.url720 || clip.url1080 || clip.url || '';
     return clip.url1080 || clip.url || clip.url720 || '';
   }
 
-  function playRate() {
+  function other(video) {
+    if (!video) return null;
+    return video === current ? next : current;
+  }
+
+  function prepare(video, src) {
+    if (!video) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('disablepictureinpicture', '');
+    video.preload = 'auto';
+    // Only a hidden slot is ever re-pointed. The active slot is never reset
+    // while it is streaming: that is what used to expose a black frame.
+    if (video.getAttribute('src') !== src) {
+      video.setAttribute('src', src);
+      try {
+        video.load();
+      } catch (_) {
+        /* the slot still streams on its own */
+      }
+    }
+  }
+
+  function desiredRate() {
     if (held) return HOLD_RATE;
     if (idle) return IDLE_RATE;
-    return 1;
+    return rate;
   }
 
-  function applyRate() {
-    const rate = playRate();
-    videos.forEach((video) => {
-      try {
-        video.playbackRate = rate;
-      } catch (_) {
-        /* Safari can refuse while metadata is absent; the next play fixes it. */
-      }
-    });
-  }
-
-  function waitFor(video, eventName, timeoutMs) {
-    return new Promise((resolve) => {
-      let settled = false;
-      const finish = (value) => {
-        if (settled) return;
-        settled = true;
-        video.removeEventListener(eventName, onEvent);
-        video.removeEventListener('error', onEvent);
-        clearTimeout(timer);
-        resolve(value);
-      };
-      const onEvent = () => finish(true);
-      const timer = setTimeout(() => finish(false), timeoutMs);
-      video.addEventListener(eventName, onEvent, { once: true });
-      video.addEventListener('error', onEvent, { once: true });
-      if (video.readyState >= 2) finish(true);
-    });
-  }
-
-  async function loadInto(video, clip, { autoplay, startAt } = {}) {
-    const url = sourceFor(clip);
-    if (!url) return false;
-
-    const sameSource = video.dataset.src === url && video.dataset.clipId === clip.id;
-    if (!sameSource) {
-      video.dataset.src = url;
-      video.dataset.clipId = clip.id;
-      video.preload = 'auto';
-      video.src = url;
-      // load() is only ever called on an idle slot. The active slot is never
-      // reset while it is streaming: that is what used to expose a black frame.
-      video.load();
-    }
-
-    if (!sameSource || video.readyState < 1) {
-      await waitFor(video, 'loadedmetadata', LOAD_TIMEOUT_MS);
-    }
-
-    if (startAt !== false) {
-      try {
-        if (video.readyState >= 1 && video.currentTime < 0.02) {
-          video.currentTime = LOOP_START;
-        }
-      } catch (_) {
-        /* metadata race is harmless */
-      }
-    }
-
-    if (autoplay) {
-      try {
-        await video.play();
-      } catch (_) {
-        /* A muted inline video is allowed to autoplay everywhere; if the
-           browser still refuses, the frame simply stays on its first image. */
-      }
-    }
-
-    applyRate();
-    return true;
-  }
-
-  // The incoming slot may still hold the previous-previous frame underneath the
-  // active one. It is erased in a single frame before its src is replaced, so a
-  // half-decoded image can never bleed through the active slide.
-  function hideForLoad(video) {
-    if (video === videos[activeIndex]) return;
-    if (!video.classList.contains('is-current') && !video.classList.contains('is-outgoing')) {
-      return;
-    }
-    video.style.transition = 'none';
-    video.classList.remove('is-current', 'is-outgoing');
-    video.style.opacity = '0';
-    void video.offsetWidth;
-    video.style.opacity = '';
-    video.style.transition = '';
-    video.pause();
-  }
-
-  function beginCrossfade(incoming, outgoing, fadeMs) {
-    // The outgoing frame is lowered first and keeps opacity 1 for the whole
-    // animation; the incoming frame settles on top of it and fades in there.
-    // No intermediate class leaves the stage on the bare dark background.
-    outgoing.classList.remove('is-current');
-    outgoing.classList.add('is-outgoing');
-    incoming.classList.remove('is-outgoing');
-    incoming.classList.add('is-current');
-  }
-
-  async function warm(clip) {
-    if (!clip || showBusy) return;
-    if (currentClip && currentClip.id === clip.id) return;
-    const slot = videos[1 - activeIndex];
-    if (slot === videos[activeIndex]) return;
-    if (slot.classList.contains('is-current') || slot.classList.contains('is-outgoing')) {
-      return;
-    }
-    if (slot.dataset.clipId === clip.id && slot.dataset.src === sourceFor(clip)) return;
-    await loadInto(slot, clip, { autoplay: false });
-    // Decode the first frame, not just the metadata, so the entry screen hands
-    // a visible image to the stage instead of a dark rectangle.
-    await waitFor(slot, 'loadeddata', 2500);
-    if (showBusy || slot === videos[activeIndex]) return;
-    slot.classList.remove('is-current', 'is-outgoing');
-    slot.pause();
+  function playVideo(video) {
+    if (!video) return;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
     try {
-      if (slot.currentTime < 0.02) slot.currentTime = LOOP_START;
+      video.playbackRate = desiredRate();
     } catch (_) {
-      /* the warm frame is still usable */
+      /* Safari can refuse while metadata is absent; the next play fixes it. */
     }
+    var promise = video.play();
+    if (promise && typeof promise.catch === 'function') promise.catch(function () {});
   }
 
-  // Prewarm starts only after the frame on screen is actually playing. During a
-  // network stall it is not worth competing for bandwidth with the current clip.
-  function schedulePrewarm(nextClip, delay = PREWARM_MS, video = null, token = 0) {
-    clearTimeout(prewarmTimer);
-    if (!nextClip) return;
-
-    const begin = () => {
-      if (token && token !== sequence) return;
-      clearTimeout(prewarmTimer);
-      prewarmTimer = setTimeout(() => {
-        if (token && token !== sequence) return;
-        if (showBusy) return;
-        warm(nextClip).catch(() => {});
-      }, delay);
-    };
-
-    if (!video || (video.readyState >= 3 && !video.paused)) {
-      begin();
-      return;
-    }
-
-    let settled = false;
-    const cleanup = () => {
-      settled = true;
-      clearTimeout(fallbackTimer);
-      video.removeEventListener('playing', onPlaying);
-    };
-    const onPlaying = () => {
-      if (settled) return;
-      cleanup();
-      begin();
-    };
-    const fallbackTimer = setTimeout(() => {
-      if (settled) return;
-      cleanup();
-      if (video.readyState >= 3 && !video.paused) begin();
-    }, 2500);
-    video.addEventListener('playing', onPlaying, { once: true });
+  function settleShow(value) {
+    var waiters = showWaiters;
+    showWaiters = [];
+    waiters.forEach(function (resolve) {
+      try {
+        resolve(value);
+      } catch (_) {
+        /* a superseded caller is allowed to be gone */
+      }
+    });
   }
 
-  async function show(clip, nextClip, options = {}) {
-    if (!clip) return;
-    const fromMist = Boolean(options.fromMist);
-    const fadeMs = fromMist ? MIST_FADE_MS : FADE_MS;
+  function waitForShow(limitMs) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = window.setTimeout(function () {
+        if (done) return;
+        done = true;
+        resolve(false);
+      }, limitMs);
+      showWaiters.push(function (value) {
+        if (done) return;
+        done = true;
+        window.clearTimeout(timer);
+        resolve(value);
+      });
+    });
+  }
 
-    if (currentClip && currentClip.id === clip.id && !options.force) {
-      const live = videos[activeIndex];
-      if (live && live.paused) live.play().catch(() => {});
-      schedulePrewarm(nextClip, PREWARM_MS, live, sequence);
-      return;
+  // Put `target` on screen: it fades in at z-index 2 while `outgoing` holds the
+  // previous picture at z-index 1, and is paused only after the crossfade ends.
+  // The fade length is per handoff via --player-fade-ms: 320 ms by default and
+  // 950 ms for the mist story.
+  function handOver(target, outgoing, fadeMs) {
+    if (!target) return;
+    var duration = Number(fadeMs);
+    if (!isFinite(duration) || duration <= 0) duration = FADE_MS;
+    activeFadeMs = duration;
+    var fade = duration + 'ms';
+    if (target.style) target.style.setProperty('--player-fade-ms', fade);
+    if (outgoing && outgoing !== target && outgoing.style) {
+      outgoing.style.setProperty('--player-fade-ms', fade);
     }
-
-    // A new swipe always takes the sequence over. The old call is not allowed
-    // to touch the slots after this point, so showBusy can never stick and a
-    // fast double swipe cannot be swallowed by the previous transition.
-    const token = ++sequence;
-    showBusy = true;
-    const incomingIndex = 1 - activeIndex;
-    const incoming = videos[incomingIndex];
-    const outgoing = videos[activeIndex];
-
-    clearTimeout(fadeTimer);
-    hideForLoad(incoming);
-    incoming.style.setProperty('--player-fade-ms', `${fadeMs}ms`);
-
-    try {
-      // Start the network load, but never await the whole loadInto(): the
-      // visual hand-over only needs the first decoded frame.
-      loadInto(incoming, clip, { autoplay: true }).catch(() => {});
-
-      await waitFor(incoming, 'loadeddata', FIRST_FRAME_MS);
-      if (token !== sequence) return;
-
-      if (incoming.readyState < 2) {
-        // The 600 ms budget was spent on a slow first byte. Keep the old frame
-        // visible a little longer instead of revealing a black rectangle.
-        await waitFor(incoming, 'loadeddata', FRAME_GRACE_MS);
-        if (token !== sequence) return;
-      }
-
-      if (fromMist) {
-        // The exit from the mist never uncovers a half-decoded frame: wait for
-        // readyState >= 2 up to two short pauses of 450 ms.
-        for (let step = 0; step < READY_STEPS; step += 1) {
-          if (incoming.readyState >= 2) break;
-          await new Promise((resolve) => setTimeout(resolve, READY_STEP_MS));
-          if (token !== sequence) return;
-        }
-      }
-
-      // A frame that never decoded must not replace a living picture.
-      if (incoming.readyState < 2) return;
-      if (token !== sequence) return;
-
-      beginCrossfade(incoming, outgoing, fadeMs);
-      activeIndex = incomingIndex;
-      currentClip = clip;
-
-      clearTimeout(fadeTimer);
-      // The outgoing frame stays fully visible underneath for exactly the
-      // crossfade plus one paint, then it is paused and retired.
-      fadeTimer = setTimeout(() => {
-        if (token !== sequence) return;
+    if (outgoing && outgoing !== target) {
+      var wasVisible = outgoing.classList.contains('is-current');
+      outgoing.classList.remove('is-current');
+      if (wasVisible && outgoing.readyState >= 2) outgoing.classList.add('is-outgoing');
+      window.clearTimeout(handoffTimer);
+      handoffTimer = window.setTimeout(function () {
+        if (destroyed || outgoing === target) return;
         outgoing.classList.remove('is-outgoing');
-        outgoing.pause();
-      }, fadeMs + 60);
-
-      schedulePrewarm(nextClip, PREWARM_MS, incoming, token);
-    } finally {
-      if (token === sequence) showBusy = false;
+        try {
+          outgoing.pause();
+        } catch (_) {
+          /* already paused */
+        }
+      }, duration + 60);
     }
+    target.classList.remove('is-outgoing');
+    target.classList.add('is-current');
   }
 
-  function onTimeUpdate(event) {
-    const video = event.currentTarget;
-    if (video !== videos[activeIndex]) return;
-    if (held) return;
-    const duration = video.duration;
-    if (!Number.isFinite(duration) || duration <= LOOP_EDGE) return;
-    if (video.currentTime >= duration - LOOP_EDGE) {
+  function scheduleWarmFollowing() {
+    window.clearTimeout(warmTimer);
+    // 360 ms after the frame on screen really plays. On a stalled link that
+    // prewarm is a retry anyway; it must never compete with the visible clip.
+    warmTimer = window.setTimeout(function () {
+      if (!destroyed) warmFollowing();
+    }, HANDOFF_MS);
+  }
+
+  // Promote a hidden slot that finished buffering into the visible position.
+  function promotePending() {
+    if (!pending || pending.readyState < 2 || destroyed) return;
+    var target = pending;
+    var outgoing = current;
+    var fadeMs = pendingFadeMs;
+    pending = null;
+    pendingFadeMs = FADE_MS;
+    current = target;
+    next = outgoing;
+    currentSrc = pendingSrc;
+    pendingSrc = '';
+    nextSrc = '';
+    handOver(current, outgoing, fadeMs);
+    playVideo(current);
+    settleShow(true);
+    scheduleWarmFollowing();
+  }
+
+  function bind(video) {
+    if (!video || video.dataset.playerBound === '1') return;
+    video.dataset.playerBound = '1';
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('disablepictureinpicture', '');
+
+    var onReady = function () {
+      if (destroyed) return;
+      if (video === pending) {
+        promotePending();
+        return;
+      }
+      // The entry frame may finish buffering after the swipe up has already
+      // asked for it. Reveal it the moment data is playable instead of
+      // waiting for a second event and showing a black screen.
+      if (video === current && currentShowPending && !video.classList.contains('is-current')) {
+        currentShowPending = false;
+        handOver(current, next, currentFadeMs);
+        playVideo(current);
+        settleShow(true);
+        scheduleWarmFollowing();
+      }
+    };
+
+    video.addEventListener('loadeddata', onReady);
+    video.addEventListener('canplay', onReady);
+    video.addEventListener('playing', function () {
+      if (destroyed) return;
+      if (video === pending) {
+        promotePending();
+        return;
+      }
+      if (video !== current) return;
+      if (!video.classList.contains('is-current')) {
+        currentShowPending = false;
+        handOver(video, other(video), currentFadeMs);
+        settleShow(true);
+      }
+      // The real start of playback resets the 360 ms prewarm clock.
+      scheduleWarmFollowing();
+    });
+    video.addEventListener('timeupdate', function () {
+      if (destroyed || video !== current || !currentClip) return;
+      var total = video.duration;
+      if (!isFinite(total) || total <= 0) return;
+      if (video.currentTime < total - LOOP_EDGE) return;
       try {
         video.currentTime = LOOP_START;
       } catch (_) {
         return;
       }
-      video.play().catch(() => {});
-    }
+      playVideo(video);
+      if (typeof api.onLoop === 'function') {
+        try {
+          api.onLoop(currentClip);
+        } catch (_) {
+          /* analytics or a story hook must never break the loop */
+        }
+      }
+    });
   }
 
-  function onEnded(event) {
-    const video = event.currentTarget;
-    if (video !== videos[activeIndex]) return;
-    try {
-      video.currentTime = LOOP_START;
-    } catch (_) {
-      /* no metadata */
+  // The next frame is fetched only after the current one really plays, and only
+  // into the slot that is not on screen any more.
+  function warmFollowing() {
+    if (pending || !nextClip || !next || next === current) return;
+    if (next.classList.contains('is-outgoing')) {
+      // The previous crossfade is still running; retry once it settles.
+      window.clearTimeout(warmTimer);
+      warmTimer = window.setTimeout(function () {
+        if (!destroyed) warmFollowing();
+      }, 120);
+      return;
     }
-    video.play().catch(() => {});
+    var src = sourceFor(nextClip);
+    if (!src || nextSrc === src) return;
+    nextSrc = src;
+    next.classList.remove('is-current', 'is-outgoing');
+    prepare(next, src);
   }
 
-  function onVideoError(event) {
-    const video = event.currentTarget;
-    const src = video.dataset.src || '';
-    if (src.includes('mp4-1080') && video.dataset.retried !== '720') {
-      const fallback = src.replace('mp4-1080', 'mp4-720');
-      video.dataset.retried = '720';
-      video.dataset.src = fallback;
-      video.src = fallback;
-      video.load();
-      video.play().catch(() => {});
-    }
+  function init() {
+    if (ready) return api;
+    var first = document.getElementById('playerCurrent');
+    var second = document.getElementById('playerNext');
+    if (!first || !second) return api;
+    current = first;
+    next = second;
+    bind(current);
+    bind(next);
+    ready = true;
+    api.ready = true;
+    return api;
   }
 
+  // Entry warm-up: the first frame is buffered in the visible slot itself,
+  // before the visitor swipes up. Nothing is shown yet, so replacing src is
+  // safe. The warmed file is the one the session will stream: 720p on phones
+  // and tablets, 1080p on desktops.
+  function warm(clip) {
+    if (destroyed || !clip) return false;
+    init();
+    if (!current || !next) return false;
+    var src = sourceFor(clip);
+    if (!src) return false;
+    if (currentSrc === src || nextSrc === src) return true;
+    if (current.getAttribute('src') && current.readyState >= 2) return false;
+    if (pending) return false;
+    currentSrc = src;
+    nextSrc = '';
+    // The warmed frame is not on screen yet. Dropping the class here means the
+    // ready handler can always reveal it later: if the entry gesture lands
+    // before the first byte, the frame still fades in from opacity 0 instead of
+    // sitting invisible behind an already-current class.
+    current.classList.remove('is-current', 'is-outgoing');
+    prepare(current, src);
+    return true;
+  }
+
+  function show(clip, following, opts) {
+    if (destroyed || !clip) return Promise.resolve(false);
+    init();
+    if (!current || !next) return Promise.resolve(false);
+    if (showWaiters.length) settleShow(false);
+    var options = opts || {};
+    var fadeMs = Number(options.fadeMs);
+    if (options.fromMist) fadeMs = MIST_FADE_MS;
+    if (!isFinite(fadeMs) || fadeMs <= 0) fadeMs = FADE_MS;
+    var src = sourceFor(clip);
+    if (!src) return Promise.resolve(false);
+    nextClip = following && following !== clip ? following : null;
+    currentClip = clip;
+    currentShowPending = false;
+
+    // Already buffering or playing in the visible slot.
+    if (currentSrc === src && current.getAttribute('src') === src) {
+      currentFadeMs = fadeMs;
+      currentShowPending = true;
+      if (pending && pending !== current) {
+        pending = null;
+        pendingSrc = '';
+        pendingFadeMs = FADE_MS;
+      }
+      if (current.readyState >= 2) {
+        currentShowPending = false;
+        handOver(current, next, fadeMs);
+        playVideo(current);
+        scheduleWarmFollowing();
+        settleShow(true);
+        return Promise.resolve(true);
+      }
+      // The slot is loading but not decodable yet. It must stay hidden until
+      // loadeddata promotes it, otherwise a black frame could be revealed.
+      current.classList.remove('is-current');
+      return waitForShow(4000);
+    }
+
+    // The hidden slot already holds this frame: promote it, no second load().
+    if (nextSrc === src && next.getAttribute('src') === src && next.readyState >= 2) {
+      var outgoing = current;
+      var target = next;
+      current = target;
+      next = outgoing;
+      currentSrc = src;
+      nextSrc = '';
+      pending = null;
+      pendingSrc = '';
+      pendingFadeMs = FADE_MS;
+      handOver(current, outgoing, fadeMs);
+      playVideo(current);
+      scheduleWarmFollowing();
+      settleShow(true);
+      return Promise.resolve(true);
+    }
+
+    // Cold frame: buffer it off screen while the outgoing one keeps playing.
+    var slot = next;
+    if (!slot || slot === current) return Promise.resolve(false);
+    pending = slot;
+    pendingSrc = src;
+    pendingFadeMs = fadeMs;
+    nextSrc = src;
+    slot.classList.remove('is-current');
+    if (slot.classList.contains('is-outgoing')) {
+      // Still visible in the previous crossfade: never swap its src mid-fade.
+      // The wait follows the current fade length (320 ms by default, the 950 ms
+      // mist handoff otherwise), so a quick swipe during the fade cannot cut it
+      // short.
+      window.clearTimeout(coldTimer);
+      coldTimer = window.setTimeout(function () {
+        if (destroyed || pending !== slot) return;
+        slot.classList.remove('is-outgoing');
+        prepare(slot, src);
+        if (slot.readyState >= 2) promotePending();
+      }, Math.max(HANDOFF_MS, activeFadeMs + 60));
+      return waitForShow(6000);
+    }
+    prepare(slot, src);
+    if (slot.readyState >= 2) promotePending();
+    if (fadeMs >= MIST_FADE_MS) {
+      // The exit from the mist never uncovers a half-decoded frame: the new
+      // frame is checked at 450 and 900 ms, and promotePending() itself still
+      // requires readyState >= 2.
+      [1, 2].forEach(function (step) {
+        window.setTimeout(function () {
+          if (step > MIST_READY_STEPS) return;
+          if (!destroyed && pending === slot) promotePending();
+        }, MIST_READY_MS * step);
+      });
+    }
+    return waitForShow(6000);
+  }
+
+  function setRate(value) {
+    var wanted = Number(value);
+    if (!isFinite(wanted) || wanted <= 0) return;
+    rate = wanted;
+    if (current) current.playbackRate = desiredRate();
+    if (next) next.playbackRate = desiredRate();
+  }
+
+  // app.js holds a frame at 45 % and rests it at 82 %; these wrappers keep the
+  // same two intents on top of the single production rate.
   function setHold(on) {
     held = Boolean(on);
-    applyRate();
+    if (current) current.playbackRate = desiredRate();
+    if (next) next.playbackRate = desiredRate();
   }
 
   function setIdle(on) {
     idle = Boolean(on);
-    applyRate();
+    if (current) current.playbackRate = desiredRate();
+    if (next) next.playbackRate = desiredRate();
   }
 
   function pause() {
-    videos.forEach((video) => video.pause());
+    if (current) {
+      try {
+        current.pause();
+      } catch (_) {
+        /* already paused */
+      }
+    }
+    if (next) {
+      try {
+        next.pause();
+      } catch (_) {
+        /* already paused */
+      }
+    }
   }
 
-  window.SanctuaryPlayer = {
-    warm,
-    show,
-    setHold,
-    setIdle,
-    pause,
-    sourceFor,
-    isCellularOrConstrained,
-    get current() {
-      return currentClip;
-    },
-    get activeSlot() {
-      return videos[activeIndex];
-    },
-  };
+  function resume() {
+    if (current && !destroyed) playVideo(current);
+  }
+
+  function duration() {
+    if (!current) return 0;
+    var total = current.duration;
+    return isFinite(total) && total > 0 ? total : 0;
+  }
+
+  function snapshot() {
+    function read(video, src) {
+      if (!video) return null;
+      return {
+        id: video.id,
+        src: String(src || '').slice(-34),
+        current: video.classList.contains('is-current'),
+        outgoing: video.classList.contains('is-outgoing'),
+        paused: video.paused,
+        readyState: video.readyState,
+        networkState: video.networkState,
+        time: Math.round(video.currentTime * 100) / 100,
+        opacity: Number(window.getComputedStyle(video).opacity),
+      };
+    }
+    return {
+      mobile: mobile,
+      level: levelOf(currentSrc),
+      rate: desiredRate(),
+      clip: (currentClip && currentClip.id) || null,
+      warmed: (nextClip && nextClip.id) || null,
+      pending: pending ? pendingSrc.slice(-34) : '',
+      current: read(current, currentSrc),
+      next: read(next, nextSrc),
+    };
+  }
+
+  function destroy() {
+    destroyed = true;
+    window.clearTimeout(warmTimer);
+    window.clearTimeout(handoffTimer);
+    window.clearTimeout(coldTimer);
+    pause();
+    settleShow(false);
+    // No removeAttribute('src') and no load() here: even a teardown must never
+    // reset a slot over an active download.
+    [current, next].forEach(function (video) {
+      if (!video) return;
+      video.classList.remove('is-current', 'is-outgoing');
+    });
+    currentSrc = '';
+    nextSrc = '';
+    pending = null;
+    pendingSrc = '';
+    pendingFadeMs = FADE_MS;
+    activeFadeMs = FADE_MS;
+    currentFadeMs = FADE_MS;
+    currentShowPending = false;
+    currentClip = null;
+    nextClip = null;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
