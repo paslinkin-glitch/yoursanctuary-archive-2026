@@ -769,10 +769,14 @@ def measure_loudness(path: Path) -> dict[str, str]:
     return data
 
 
-def measure_lra(path: Path) -> float:
-    """Short-term loudness range (EBU R128) of the finished bed."""
+def measure_dynamics(path: Path) -> dict[str, float]:
+    """Loudness range and the 1-second RMS spread — how much the bed breathes.
 
-    result = run(
+    The 0.11 Hz swell is the point of these beds, so the build proves it is still
+    there in the delivered file instead of trusting the loudness target alone.
+    """
+
+    ebur = run(
         [
             which_ffmpeg(),
             "-hide_banner",
@@ -787,8 +791,46 @@ def measure_lra(path: Path) -> float:
         ],
         capture=True,
     )
-    match = re.search(r"LRA:\s*(-?[\d.]+)\s*LU", result.stderr or "")
-    return float(match.group(1)) if match else -1.0
+    text = ebur.stderr or ""
+
+    def pick(pattern: str) -> float:
+        match = re.search(pattern, text)
+        return float(match.group(1)) if match else -1.0
+
+    frames = run(
+        [
+            which_ffmpeg(),
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            str(path),
+            "-af",
+            "asetnsamples=n=44100,astats=metadata=0:reset=1",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture=True,
+    )
+    values: list[float] = []
+    for chunk in (frames.stderr or "").split("Overall")[1:]:
+        match = re.search(r"RMS level dB:\s*(-?[\d.]+)", chunk)
+        if match:
+            values.append(float(match.group(1)))
+
+    spread = 0.0
+    if len(values) >= 4:
+        values.sort()
+        low = values[max(0, int(len(values) * 0.1))]
+        high = values[min(len(values) - 1, int(len(values) * 0.9))]
+        spread = high - low
+
+    return {
+        "lra": pick(r"LRA:\s*(-?[\d.]+)\s*LU"),
+        "lra_low": pick(r"LRA low:\s*(-?[\d.]+)\s*LUFS"),
+        "lra_high": pick(r"LRA high:\s*(-?[\d.]+)\s*LUFS"),
+        "rms_spread_db": round(spread, 2),
+    }
 
 
 def render_loop(source: Path, destination: Path, workdir: Path) -> dict[str, str]:
@@ -1083,7 +1125,7 @@ def build_track(
     final = measure_loudness(mp3)
     final_i = float(final["input_i"])
     final_tp = float(final["input_tp"])
-    lra = measure_lra(mp3)
+    dynamics = measure_dynamics(mp3)
     if abs(final_i - TARGET_I) > 1.0:
         raise BuildError(
             f"{track.id}: delivered loudness is {final_i:.2f} LUFS, "
@@ -1093,16 +1135,17 @@ def build_track(
         raise BuildError(
             f"{track.id}: true peak {final_tp:.2f} dBTP is above the -3 dBTP ceiling"
         )
-    if 0 <= lra < 1.5:
+    if dynamics["rms_spread_db"] < 2.0:
         log(
-            f"  warning: {track.id} loudness range is {lra:.1f} LU — "
-            "the slow swell may have been flattened"
+            f"  warning: {track.id} breathes only "
+            f"{dynamics['rms_spread_db']:.1f} dB across its seconds"
         )
 
     log(
         f"  ✓ {track.id}: {summary['duration']:.2f}s, {summary['bit_rate'] // 1000} kbps, "
         f"{summary['sample_rate']} Hz / {summary['channels']} ch, "
-        f"{final_i:.2f} LUFS, true peak {final_tp:.1f} dBTP, LRA {lra:.1f} LU, "
+        f"{final_i:.2f} LUFS, true peak {final_tp:.1f} dBTP, "
+        f"LRA {dynamics['lra']:.1f} LU, swell {dynamics['rms_spread_db']:.1f} dB, "
         f"peak {levels['peak_db']:.1f} dB, rms {levels['rms_db']:.1f} dB, "
         f"under-80Hz {levels['low_band_rms_db']:.1f} dB"
     )
@@ -1120,7 +1163,8 @@ def build_track(
         "channels": summary["channels"],
         "loudness_lufs": final_i,
         "true_peak_dbtp": final_tp,
-        "loudness_range_lu": lra,
+        "loudness_range_lu": dynamics["lra"],
+        "swell_db": dynamics["rms_spread_db"],
         "peak_db": levels["peak_db"],
         "rms_db": levels["rms_db"],
         "low_band_rms_db": levels["low_band_rms_db"],
