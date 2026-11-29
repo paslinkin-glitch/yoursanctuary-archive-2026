@@ -1,0 +1,106 @@
+name: Build dream video catalog
+
+# Manual cloud rebuild only. Publishing is handled by Pages from main.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Target new scenes (30 = 6 families x 5; use 5-6 for one family)"
+        required: true
+        default: "30"
+        type: string
+      dry_run:
+        description: "Validate and print the plan without uploads or file writes"
+        required: false
+        default: false
+        type: boolean
+      families:
+        description: "Optional family filter"
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - forest
+          - mountains
+          - water
+          - city
+          - overcast
+          - contrast
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-mp4-dream-catalog
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install boto3 requests
+
+      - name: Build catalog
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          AWS_DEFAULT_REGION: ru-1
+          INPUT_COUNT: ${{ inputs.count }}
+          INPUT_FAMILIES: ${{ inputs.families }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          # Bound source downloads per family to keep the run predictable.
+          args=(--count "$INPUT_COUNT" --families "$INPUT_FAMILIES" --limit 8)
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python scripts/build_catalog.py "${args[@]}"
+
+      - name: Commit catalog
+        if: ${{ !inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add videos.json videos-data.js
+          if git diff --cached --quiet; then
+            echo "Catalog unchanged; nothing to commit."
+            exit 0
+          fi
+          git commit -m "chore: build dream video catalog"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"; then
+              echo "Catalog committed and pushed."
+              exit 0
+            fi
+            git rebase --abort || true
+            echo "Push attempt ${attempt} failed; retrying."
+            sleep $((attempt * 5))
+          done
+          echo "Catalog push failed after 3 attempts." >&2
+          exit 1

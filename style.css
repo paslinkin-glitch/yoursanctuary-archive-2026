@@ -1,0 +1,1056 @@
+/* Local woff2 subsets served from ./fonts/ (Cormorant Garamond 300/400, Inter 300/400, JetBrains Mono 300/400). */
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-0.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-1.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-2.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-3.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-4.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-normal-5.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-normal-6.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-normal-7.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-normal-8.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-normal-9.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/cormorant-garamond-400-normal-10.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/cormorant-garamond-400-normal-11.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/cormorant-garamond-400-normal-12.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/cormorant-garamond-400-normal-13.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/cormorant-garamond-400-normal-14.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-15.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-16.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-17.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-18.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-19.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-20.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/inter-300-normal-21.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-22.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-23.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-24.woff2) format('woff2');unicode-range:U+1F00-1FFF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-25.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-26.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-27.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/inter-400-normal-28.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-29.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-30.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-31.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-32.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-33.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:300;font-display:swap;src:url(./fonts/jetbrains-mono-300-normal-34.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-35.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-36.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-37.woff2) format('woff2');unicode-range:U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-38.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-39.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400;font-display:swap;src:url(./fonts/jetbrains-mono-400-normal-40.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* ==========================================================================
+   Yoursanctuary вЂ” one quiet system.
+   Anthracite #070709, warm silk #F5F5F0, champagne #D6C7B2.
+   Cormorant Garamond for the poetry, Inter for the calm explanations,
+   JetBrains Mono for the small service marks.
+   ========================================================================== */
+
+:root {
+  --void: #070709;
+  --silk: #F5F5F0;
+  --champagne: #D6C7B2;
+  --silk-dim: rgba(245, 245, 240, 0.62);
+  --silk-soft: rgba(245, 245, 240, 0.44);
+  --hairline: rgba(214, 199, 178, 0.22);
+  --hairline-strong: rgba(214, 199, 178, 0.46);
+  --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  --organic: cubic-bezier(0.22, 1, 0.36, 1);
+  --fade-duration: 1400ms;
+  --quick-fade: 520ms;
+  --player-fade-ms: 320ms;
+  --hud-gap: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  background: var(--void);
+  color: var(--silk);
+  overscroll-behavior: none;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+body {
+  font-family: var(--sans);
+  font-weight: 300;
+  line-height: 1.5;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button,
+a {
+  font: inherit;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 1px solid var(--champagne);
+  outline-offset: 4px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   Entry вЂ” the living generational landscape
+   ========================================================================== */
+
+.entry {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100dvh;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.8dvh, 26px))
+    clamp(20px, 6vw, 34px)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3dvh, 30px));
+  overflow: hidden;
+  background: var(--void);
+  transition: opacity 900ms var(--organic), transform 900ms var(--organic);
+}
+
+.entry.is-open {
+  opacity: 0;
+  transform: translateY(-18px);
+  pointer-events: none;
+}
+
+.entry-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.entry-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 72% 58% at 50% 42%, rgba(7, 7, 9, 0.08) 0%, rgba(7, 7, 9, 0.32) 58%, rgba(7, 7, 9, 0.72) 100%),
+    linear-gradient(180deg, rgba(7, 7, 9, 0.55) 0%, rgba(7, 7, 9, 0) 30%, rgba(7, 7, 9, 0) 66%, rgba(7, 7, 9, 0.72) 100%);
+}
+
+.entry-topbar,
+.entry-copy,
+.entry-enter,
+.entry-floor {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.entry-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 0 0 auto;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.lang-switch-btn {
+  padding: 2px 1px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  color: rgba(245, 245, 240, 0.34);
+  transition: color 420ms var(--organic);
+}
+
+.lang-switch-btn.is-active {
+  color: var(--champagne);
+  border-bottom: 0.5px solid var(--champagne);
+}
+
+.lang-switch-sep {
+  font-family: var(--mono);
+  font-size: 8px;
+  color: rgba(245, 245, 240, 0.18);
+}
+
+.quiet-presence {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 300;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 240, 0.36);
+  white-space: nowrap;
+}
+
+#presence-count {
+  color: var(--champagne);
+  letter-spacing: 0.1em;
+}
+
+.entry-copy {
+  width: min(86vw, 390px);
+  margin: 0 auto;
+  text-align: center;
+  flex: 0 1 auto;
+}
+
+.entry-kicker {
+  margin: 0 0 clamp(18px, 3.4dvh, 30px);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 300;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--champagne);
+  opacity: 0.82;
+}
+
+.entry-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(2rem, 8.2vw, 3rem);
+  font-weight: 300;
+  line-height: 1.18;
+  letter-spacing: 0.012em;
+  color: var(--silk);
+  text-wrap: balance;
+  text-shadow: 0 2px 28px rgba(7, 7, 9, 0.85);
+}
+
+.entry-sub {
+  margin: clamp(16px, 3dvh, 26px) auto 0;
+  max-width: 34ch;
+  font-family: var(--sans);
+  font-size: clamp(12px, 3.3vw, 13.5px);
+  font-weight: 300;
+  line-height: 1.72;
+  letter-spacing: 0.008em;
+  color: var(--silk-dim);
+  text-wrap: pretty;
+  text-shadow: 0 1px 16px rgba(7, 7, 9, 0.8);
+}
+
+.entry-gift {
+  margin: 20px auto 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.5;
+  color: var(--champagne);
+}
+
+.entry-enter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+.entry-btn {
+  min-width: 168px;
+  padding: 14px 42px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: rgba(7, 7, 9, 0.18);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 300;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--silk);
+  box-shadow: 0 0 40px rgba(214, 199, 178, 0.06);
+  transition: border-color 600ms var(--organic), box-shadow 600ms var(--organic), background 600ms var(--organic);
+}
+
+.entry-btn:hover,
+.entry-btn:focus-visible {
+  border-color: rgba(214, 199, 178, 0.72);
+  background: rgba(214, 199, 178, 0.05);
+  box-shadow: 0 0 52px rgba(214, 199, 178, 0.12);
+}
+
+.entry-thread {
+  display: none;
+  width: 1px;
+  height: 44px;
+  background: linear-gradient(180deg, rgba(214, 199, 178, 0) 0%, rgba(214, 199, 178, 0.7) 50%, rgba(214, 199, 178, 0) 100%);
+  overflow: visible;
+  position: relative;
+}
+
+.entry-thread i {
+  position: absolute;
+  left: -1.5px;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--silk);
+  box-shadow: 0 0 12px rgba(214, 199, 178, 0.7);
+  animation: threadRise 4.2s ease-in-out infinite;
+}
+
+@keyframes threadRise {
+  0% { transform: translateY(0); opacity: 0; }
+  28% { opacity: 0.9; }
+  78% { opacity: 0.5; }
+  100% { transform: translateY(-40px); opacity: 0; }
+}
+
+.entry.is-standalone .entry-btn {
+  display: none;
+}
+
+.entry.is-standalone .entry-thread {
+  display: block;
+}
+
+.entry.is-standalone .entry-gift {
+  margin-bottom: 0;
+}
+
+.entry-floor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.entry-barrier {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 300;
+  line-height: 1.62;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: rgba(245, 245, 240, 0.36);
+  text-shadow: 0 1px 14px rgba(7, 7, 9, 0.8);
+}
+
+.install-offer {
+  padding: 2px 0;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(214, 199, 178, 0.72);
+  border-bottom: 0.5px solid rgba(214, 199, 178, 0.32);
+  transition: color 420ms var(--organic), border-color 420ms var(--organic);
+}
+
+.install-offer:hover,
+.install-offer:focus-visible {
+  color: var(--silk);
+  border-color: var(--hairline-strong);
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .entry-btn {
+    display: none;
+  }
+
+  .entry-thread {
+    display: block;
+  }
+}
+
+@media (max-height: 640px) {
+  .entry-kicker {
+    margin-bottom: 12px;
+  }
+
+  .entry-title {
+    font-size: clamp(1.7rem, 7.4vw, 2.2rem);
+  }
+
+  .entry-sub {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+
+  .entry-btn {
+    padding: 11px 34px;
+  }
+}
+
+/* ==========================================================================
+   Stage вЂ” the vertical stream
+   ========================================================================== */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--void);
+  touch-action: none;
+  opacity: 1;
+  transition: opacity 700ms var(--organic);
+}
+
+.video-slots {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--void);
+  pointer-events: none;
+}
+
+.player-video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  background: transparent;
+  pointer-events: none;
+  transform: translateZ(0);
+  transition: opacity var(--player-fade-ms) ease;
+  will-change: opacity;
+}
+
+.player-video.is-current {
+  z-index: 2;
+  opacity: 1;
+}
+
+.player-video.is-outgoing {
+  z-index: 1;
+  opacity: 1;
+}
+
+.stage-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  height: 230px;
+  background: linear-gradient(to top, rgba(6, 6, 7, 0.52) 0%, rgba(6, 6, 7, 0.18) 58%, rgba(6, 6, 7, 0) 100%);
+  pointer-events: none;
+}
+
+.session-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  height: 1px;
+  background: rgba(245, 245, 240, 0.06);
+  pointer-events: none;
+}
+
+.session-progress-fill {
+  display: block;
+  width: 0;
+  height: 1px;
+  background: var(--champagne);
+  opacity: 0.72;
+  transition: width 900ms var(--organic);
+}
+
+.bottom-hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 clamp(22px, 6vw, 38px) var(--hud-gap);
+  pointer-events: none;
+}
+
+.caption {
+  margin: 0;
+  max-width: min(72vw, 360px);
+  font-family: var(--serif);
+  font-size: clamp(16px, 4.2vw, 19px);
+  font-weight: 300;
+  line-height: 1.42;
+  letter-spacing: 0.012em;
+  color: var(--silk);
+  text-align: left;
+  text-shadow: 0 1px 3px rgba(6, 6, 7, 0.98), 0 4px 22px rgba(6, 6, 7, 0.9);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 1100ms var(--organic), transform 1100ms var(--organic);
+}
+
+.caption.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.caption-body {
+  display: block;
+}
+
+.stage.is-held .caption.is-visible {
+  transform: translateY(0) scale(1.015);
+}
+
+.stage.is-story-active .bottom-hud,
+.stage.is-story-active .stage-shade {
+  opacity: 0;
+  transition: opacity 420ms var(--organic);
+}
+
+.mist-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 1;
+  transition: opacity 850ms ease;
+}
+
+.mist-canvas.is-melting {
+  opacity: 0;
+}
+
+.mist-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hud-gap) + 8px);
+  z-index: 7;
+  margin: 0;
+  transform: translateX(-50%);
+  font-family: var(--serif);
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  color: rgba(245, 245, 240, 0.82);
+  text-shadow: 0 2px 20px rgba(6, 6, 7, 0.9);
+  opacity: 0;
+  transition: opacity 1200ms var(--organic);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.mist-hint.is-visible {
+  opacity: 1;
+}
+
+.cycle-whisper {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(84vw, 420px);
+  padding: 26px 20px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1200ms var(--organic);
+  pointer-events: none;
+}
+
+.cycle-whisper.is-visible {
+  opacity: 1;
+}
+
+.cycle-whisper-kicker {
+  display: block;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.cycle-whisper-rule {
+  display: block;
+  width: min(120px, 32%);
+  height: 0.5px;
+  margin: 14px auto;
+  background: linear-gradient(90deg, transparent, rgba(214, 199, 178, 0.8), transparent);
+}
+
+.cycle-whisper-text {
+  display: block;
+  font-family: var(--serif);
+  font-size: clamp(20px, 5.4vw, 26px);
+  font-weight: 300;
+  line-height: 1.4;
+  letter-spacing: 0.018em;
+  color: var(--silk);
+  text-wrap: balance;
+  text-shadow: 0 2px 26px rgba(6, 6, 7, 0.96);
+}
+
+/* A barely perceptible trickster pulse. No filters, only a soft inner veil. */
+.stage.is-trickster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(7, 7, 9, 0) 42%, rgba(7, 7, 9, 0.46) 100%);
+  opacity: 0;
+  animation: tricksterPulse 760ms ease-out;
+}
+
+@keyframes tricksterPulse {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.stage.is-resting .caption {
+  transition-duration: 2400ms;
+}
+
+/* ==========================================================================
+   Finale вЂ” the closed door and the archive card
+   ========================================================================== */
+
+.finale {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0;
+  background:
+    radial-gradient(ellipse 66% 58% at 50% 36%, rgba(214, 199, 178, 0.05), transparent 70%),
+    rgba(5, 5, 7, 0.96);
+  opacity: 0;
+  transition: opacity 1100ms var(--organic);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.finale::-webkit-scrollbar {
+  display: none;
+}
+
+.finale.is-visible {
+  opacity: 1;
+}
+
+.finale-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(86vw, 360px);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(26px, 6dvh, 54px)) 0
+    calc(env(safe-area-inset-bottom, 0px) + clamp(24px, 5dvh, 46px));
+  text-align: center;
+}
+
+.finale-divider {
+  flex: 0 0 auto;
+  display: block;
+  width: clamp(56px, 18vw, 96px);
+  height: 1px;
+  margin: 0 auto;
+  background: linear-gradient(90deg, transparent, rgba(214, 199, 178, 0.6), transparent);
+  transform-origin: center;
+  animation: dividerBreathe 5.8s ease-in-out infinite;
+}
+
+.finale-divider--bottom {
+  margin-top: clamp(22px, 4.5dvh, 40px);
+  animation-delay: -2.9s;
+}
+
+@keyframes dividerBreathe {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.85); }
+  50% { opacity: 0.85; transform: scaleX(1.1); }
+}
+
+.finale-reflection {
+  display: block;
+  max-width: min(86vw, 340px);
+  margin: clamp(20px, 4.2dvh, 40px) auto 0;
+  font-family: var(--serif);
+  font-size: clamp(1.7rem, 7.4vw, 2.6rem);
+  font-weight: 300;
+  line-height: 1.22;
+  letter-spacing: 0.008em;
+  color: var(--silk);
+  text-wrap: balance;
+  text-shadow: 0 2px 26px rgba(7, 7, 9, 0.9);
+}
+
+.finale-door-note {
+  max-width: min(84vw, 330px);
+  margin: clamp(12px, 2.4dvh, 22px) auto 0;
+  font-family: var(--serif);
+  font-size: clamp(13px, 3.4vw, 15px);
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: 0.025em;
+  color: rgba(245, 245, 240, 0.54);
+  text-wrap: pretty;
+}
+
+.finale-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: clamp(28px, 6dvh, 54px) auto 0;
+  touch-action: none;
+}
+
+.finale-countdown {
+  font-family: var(--mono);
+  font-size: clamp(24px, 6.8vw, 32px);
+  font-weight: 300;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--champagne);
+  text-shadow: 0 0 22px rgba(214, 199, 178, 0.16);
+}
+
+.finale-notify {
+  display: inline-block;
+  padding: 2px 4px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  color: rgba(245, 245, 240, 0.42);
+  transition: color 500ms var(--organic);
+}
+
+.finale-notify:hover,
+.finale-notify:focus-visible {
+  color: rgba(245, 245, 240, 0.78);
+}
+
+.finale-art-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: clamp(22px, 4.6dvh, 38px) auto 0;
+  padding-top: clamp(20px, 4.4dvh, 32px);
+}
+
+.finale-art-note {
+  max-width: min(86vw, 330px);
+  margin: 0 auto;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  color: rgba(245, 245, 240, 0.46);
+  text-align: center;
+}
+
+.finale-artifact {
+  display: block;
+  width: min(66vw, 236px);
+  aspect-ratio: 4 / 5;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid rgba(214, 199, 178, 0.2);
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(12, 12, 14, 0.7);
+  box-shadow: 0 18px 48px rgba(7, 7, 9, 0.42), 0 0 30px rgba(214, 199, 178, 0.06);
+  cursor: zoom-in;
+}
+
+.finale-artifact canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.finale-art-number {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(214, 199, 178, 0.68);
+}
+
+.finale-gift {
+  margin: clamp(20px, 4.2dvh, 34px) auto 0;
+  padding: 4px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 300;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 240, 0.52);
+  transition: color 500ms var(--organic);
+}
+
+.finale-gift:hover,
+.finale-gift:focus-visible {
+  color: var(--silk);
+}
+
+.finale-install {
+  margin: 14px auto 0;
+  padding: 3px;
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  color: rgba(214, 199, 178, 0.62);
+  border-bottom: 0.5px solid rgba(214, 199, 178, 0.26);
+}
+
+/* ==========================================================================
+   The archive lightbox
+   ========================================================================== */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  background: rgba(4, 4, 6, 0.94);
+  opacity: 0;
+  transition: opacity 420ms var(--organic);
+}
+
+.lightbox.is-visible {
+  opacity: 1;
+}
+
+.lightbox-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: min(86vw, 380px);
+}
+
+.lightbox-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 68dvh;
+  object-fit: contain;
+  border: 1px solid rgba(214, 199, 178, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.lightbox-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.lightbox-save,
+.lightbox-close {
+  padding: 6px 2px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(245, 245, 240, 0.66);
+  border-bottom: 0.5px solid rgba(214, 199, 178, 0.3);
+  text-decoration: none;
+}
+
+.lightbox-save:hover,
+.lightbox-close:hover {
+  color: var(--silk);
+}
+
+/* ==========================================================================
+   Installed confirmation
+   ========================================================================== */
+
+.installed {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 60% 44% at 50% 46%, rgba(214, 199, 178, 0.06), transparent 72%),
+    var(--void);
+  opacity: 0;
+  transition: opacity 800ms var(--organic);
+}
+
+.installed.is-visible {
+  opacity: 1;
+}
+
+.installed-kicker {
+  margin: 0 0 20px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 300;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.installed-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.8rem, 7.4vw, 2.5rem);
+  font-weight: 300;
+  line-height: 1.24;
+  letter-spacing: 0.012em;
+  color: var(--silk);
+  text-wrap: balance;
+}
+
+.installed-sub {
+  margin: 16px 0 0;
+  max-width: 26ch;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.7;
+  color: var(--silk-dim);
+}
+
+/* ==========================================================================
+   Desktop: keep the vertical reel vertical, never stretch it into a poster.
+   ========================================================================== */
+
+@media (min-width: 700px) {
+  .stage {
+    left: 50%;
+    right: auto;
+    width: min(100vw, calc(100dvh * 9 / 16));
+    transform: translateX(-50%);
+  }
+
+  .entry-copy {
+    width: min(52vw, 420px);
+  }
+
+  .finale-shell {
+    width: min(52vw, 420px);
+  }
+
+  .finale-artifact {
+    width: 236px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .entry-canvas {
+    opacity: 0.92;
+  }
+}

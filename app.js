@@ -1,0 +1,1729 @@
+/**
+ * Yoursanctuary вЂ” the quiet director.
+ *
+ * app.js owns the session, never a <video> element: it chooses the next scene
+ * and hands it to window.SanctuaryPlayer. A full catalog runs as 30 unique
+ * scenes in two circles of 15; the current 10-scene catalog adapts to a single
+ * ten-frame passage. The mist threshold is the last frame of the first circle
+ * (index 14) or, with ten scenes, index 4.
+ */
+(() => {
+  'use strict';
+
+  if (window.SANCTUARY_MAINTENANCE) {
+    const screen = document.createElement('div');
+    screen.id = 'maintenance-screen';
+    screen.setAttribute('role', 'status');
+    screen.innerHTML =
+      '<div class="maintenance-inner">' +
+      '<p class="maintenance-kicker">YOURSANCTUARY</p>' +
+      '<h1>THE SANCTUARY IS TEMPORARILY CLOSED</h1>' +
+      '<p>The space is being kept quiet for a moment. Please return shortly.</p>' +
+      '</div>';
+    document.body.appendChild(screen);
+    document.documentElement.dataset.maintenance = 'true';
+    return;
+  }
+
+  const CLIPS = Array.isArray(window.VIDEOS_DATA)
+    ? window.VIDEOS_DATA.filter((clip) => clip && (clip.url1080 || clip.url))
+    : [];
+  if (!CLIPS.length) return;
+
+  const $ = (id) => document.getElementById(id);
+
+  const STORAGE = {
+    lang: 'sanctuary-lang',
+    lock: 'sanctuary-door-open-at',
+    entryHistory: 'sanctuary-entry-motifs',
+    lastSession: 'sanctuary-last-session',
+  };
+
+  const FULL_SESSION = 30;
+  const CYCLE_LENGTH = 15;
+  const STAGE_ORDER = ['shadow', 'trickster_abyss', 'calm', 'path'];
+  const STAGE_WEIGHTS = [5, 4, 3, 3];
+  const SESSION_LOCK_MS = 2 * 60 * 60 * 1000;
+  const LAST_FRAME_FINALE_MS = 9000;
+  const MIST_DELAY_MS = 900;
+  const CLEAN_FRAME_MS = 1800;
+  const WHISPER_DELAY_MS = 700;
+  const WHISPER_VISIBLE_MS = 5600;
+  const IDLE_MS = 22000;
+  const HOLD_DELAY_MS = 260;
+
+  const I18N = {
+    en: {
+      title: "Yoursanctuary вЂ” Slow down when your thoughts won't stop",
+      entryKicker: 'A quiet space',
+      entryTitle: "Slow down when your thoughts won't stop",
+      entrySub:
+        'A closed space where you can slow down and raise your awareness. Just watch.',
+      enter: 'Enter',
+      install: 'Install the app',
+      barrier:
+        'Free and no sign-up. No accounts, no profiles, no inflated counters.',
+      presence: 'quiet presences',
+      presenceOne: 'quiet presence',
+      giftNote: 'You were handed 3 minutes of silence',
+      mistHint: 'Clear the mist with your hand',
+      whisperKicker: 'The first circle',
+      whisper: 'The first circle is complete. Now the sleep goes deeper.',
+      reflections: {
+        held: [
+          'You stayed long enough for the room to notice you.',
+          'You let the stillness hold you a little longer.',
+        ],
+        quick: [
+          'You moved fast, and the quiet still found you.',
+          'You hurried, and the room slowed you anyway.',
+        ],
+        even: [
+          'You walked the whole way without hurrying.',
+          'You kept an even breath from the first frame to the last.',
+        ],
+      },
+      doorNote: 'The door stays closed for two hours. The space needs the night.',
+      doorOpen: 'The door is open.',
+      reopen: 'Enter again',
+      archiveNote: 'A print of this passage, numbered in the archive.',
+      gift: 'Give silence',
+      installFinale: 'Install the app',
+      save: 'Save the image',
+      close: 'Close',
+      archiveAlt: 'Your numbered archive card',
+      saveName: 'yoursanctuary-card',
+      installedTitle: 'Your personal space is installed',
+      installedSub: 'Open the app to watch full screen',
+      shareText: 'Three minutes of silence, from Yoursanctuary.',
+      copied: 'The gift link is copied.',
+      cardLine: 'A passage through the quiet',
+    },
+    ru: {
+      title: 'Yoursanctuary вЂ” Р—Р°РјРµРґР»РёСЃСЊ, РєРѕРіРґР° РјС‹СЃР»Рё РЅРµ РѕСЃС‚Р°РЅР°РІР»РёРІР°СЋС‚СЃСЏ',
+      entryKicker: 'РўРёС…РѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ',
+      entryTitle: 'Р—Р°РјРµРґР»РёСЃСЊ, РєРѕРіРґР° РјС‹СЃР»Рё РЅРµ РѕСЃС‚Р°РЅР°РІР»РёРІР°СЋС‚СЃСЏ',
+      entrySub:
+        'Р—Р°РєСЂС‹С‚РѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ, РіРґРµ РјРѕР¶РЅРѕ Р·Р°РјРµРґР»РёС‚СЊСЃСЏ Рё РїРѕРІС‹СЃРёС‚СЊ СЃРІРѕСЋ РѕСЃРѕР·РЅР°РЅРЅРѕСЃС‚СЊ. РџСЂРѕСЃС‚Рѕ СЃРјРѕС‚СЂРё.',
+      enter: 'Р’РѕР№С‚Рё',
+      install: 'РЈСЃС‚Р°РЅРѕРІРёС‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ',
+      barrier:
+        'Р‘РµСЃРїР»Р°С‚РЅРѕ Рё Р±РµР· СЂРµРіРёСЃС‚СЂР°С†РёРё. РќРёРєР°РєРёС… Р°РєРєР°СѓРЅС‚РѕРІ, РїСЂРѕС„РёР»РµР№ Рё РЅР°РєСЂСѓС‡РµРЅРЅС‹С… СЃС‡С‘С‚С‡РёРєРѕРІ.',
+      presence: 'С‚РёС…РёС… РїСЂРёСЃСѓС‚СЃС‚РІРёР№',
+      presenceOne: 'С‚РёС…РѕРµ РїСЂРёСЃСѓС‚СЃС‚РІРёРµ',
+      giftNote: 'РўРµР±Рµ РїРµСЂРµРґР°Р»Рё 3 РјРёРЅСѓС‚С‹ С‚РёС€РёРЅС‹',
+      mistHint: 'РџСЂРѕРІРµРґРёС‚Рµ СЂСѓРєРѕР№ СЃРєРІРѕР·СЊ С‚СѓРјР°РЅ',
+      whisperKicker: 'РџРµСЂРІС‹Р№ РєСЂСѓРі',
+      whisper: 'РџРµСЂРІС‹Р№ РєСЂСѓРі Р·Р°РІРµСЂС€С‘РЅ. РўРµРїРµСЂСЊ СЃРѕРЅ РѕРїСѓСЃРєР°РµС‚СЃСЏ РіР»СѓР±Р¶Рµ.',
+      reflections: {
+        held: [
+          'РўС‹ Р·Р°РґРµСЂР¶Р°Р»СЃСЏ РґРѕСЃС‚Р°С‚РѕС‡РЅРѕ, С‡С‚РѕР±С‹ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ С‚РµР±СЏ Р·Р°РјРµС‚РёР»Рѕ.',
+          'РўС‹ РїРѕР·РІРѕР»РёР» С‚РёС€РёРЅРµ РїРѕРґРµСЂР¶Р°С‚СЊ С‚РµР±СЏ С‡СѓС‚СЊ РґРѕР»СЊС€Рµ.',
+        ],
+        quick: [
+          'РўС‹ С‚РѕСЂРѕРїРёР»СЃСЏ, РЅРѕ С‚РёС€РёРЅР° РІСЃС‘ СЂР°РІРЅРѕ С‚РµР±СЏ РЅР°С€Р»Р°.',
+          'РўС‹ СЃРїРµС€РёР», Р° РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ РІСЃС‘ СЂР°РІРЅРѕ Р·Р°РјРµРґР»РёР»Рѕ С‚РµР±СЏ.',
+        ],
+        even: [
+          'РўС‹ РїСЂРѕС€С‘Р» РІРµСЃСЊ РїСѓС‚СЊ, РЅРµ С‚РѕСЂРѕРїСЏСЃСЊ.',
+          'РўС‹ РґРµСЂР¶Р°Р» СЂРѕРІРЅРѕРµ РґС‹С…Р°РЅРёРµ РѕС‚ РїРµСЂРІРѕРіРѕ РєР°РґСЂР° РґРѕ РїРѕСЃР»РµРґРЅРµРіРѕ.',
+        ],
+      },
+      doorNote: 'Р”РІРµСЂСЊ РѕСЃС‚Р°РЅРµС‚СЃСЏ Р·Р°РєСЂС‹С‚РѕР№ РґРІР° С‡Р°СЃР°. РџСЂРѕСЃС‚СЂР°РЅСЃС‚РІСѓ РЅСѓР¶РЅР° РЅРѕС‡СЊ.',
+      doorOpen: 'Р”РІРµСЂСЊ РѕС‚РєСЂС‹С‚Р°.',
+      reopen: 'Р’РѕР№С‚Рё СЃРЅРѕРІР°',
+      archiveNote: 'РћС‚РїРµС‡Р°С‚РѕРє СЌС‚РѕРіРѕ РїСЂРѕС…РѕРґР°, РїСЂРѕРЅСѓРјРµСЂРѕРІР°РЅРЅС‹Р№ РІ Р°СЂС…РёРІРµ.',
+      gift: 'РџРѕРґР°СЂРёС‚СЊ С‚РёС€РёРЅСѓ',
+      installFinale: 'РЈСЃС‚Р°РЅРѕРІРёС‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ',
+      save: 'РЎРѕС…СЂР°РЅРёС‚СЊ РєР°СЂС‚РёРЅРєСѓ',
+      close: 'Р—Р°РєСЂС‹С‚СЊ',
+      archiveAlt: 'РўРІРѕСЏ РЅСѓРјРµСЂРѕРІР°РЅРЅР°СЏ РєР°СЂС‚РѕС‡РєР° РёР· Р°СЂС…РёРІР°',
+      saveName: 'yoursanctuary-РєР°СЂС‚РѕС‡РєР°',
+      installedTitle: 'РўРІРѕС‘ Р»РёС‡РЅРѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ СѓСЃС‚Р°РЅРѕРІР»РµРЅРѕ',
+      installedSub: 'РћС‚РєСЂРѕР№С‚Рµ РїСЂРёР»РѕР¶РµРЅРёРµ, С‡С‚РѕР±С‹ СЃРјРѕС‚СЂРµС‚СЊ РІРѕ РІРµСЃСЊ СЌРєСЂР°РЅ',
+      shareText: 'РўСЂРё РјРёРЅСѓС‚С‹ С‚РёС€РёРЅС‹ вЂ” РѕС‚ Yoursanctuary.',
+      copied: 'РЎСЃС‹Р»РєР°-РїРѕРґР°СЂРѕРє СЃРєРѕРїРёСЂРѕРІР°РЅР°.',
+      cardLine: 'РџСЂРѕС…РѕРґ СЃРєРІРѕР·СЊ С‚РёС€РёРЅСѓ',
+    },
+  };
+
+  let lang = 'en';
+  try {
+    const savedLang = localStorage.getItem(STORAGE.lang);
+    if (savedLang === 'ru' || savedLang === 'en') lang = savedLang;
+  } catch (_) {
+    /* private mode still starts in English */
+  }
+
+  function t(key) {
+    const pack = I18N[lang] || I18N.en;
+    const value = pack[key];
+    return value === undefined ? I18N.en[key] : value;
+  }
+
+  const dom = {
+    entry: $('entry'),
+    entryCanvas: $('entry-canvas'),
+    entryKicker: $('entry-kicker'),
+    entryTitle: $('entry-title'),
+    entrySub: $('entry-sub'),
+    enterBtn: $('entry-enter-btn'),
+    installBtn: $('install-btn'),
+    barrier: $('entry-barrier'),
+    giftNote: $('gift-note'),
+    presenceCount: $('presence-count'),
+    presenceLabel: $('presence-label'),
+    stage: $('stage'),
+    progress: $('session-progress-fill'),
+    mistCanvas: $('mist-canvas'),
+    mistHint: $('mist-hint'),
+    whisper: $('cycle-whisper'),
+    whisperKicker: $('cycle-whisper-kicker'),
+    whisperText: $('cycle-whisper-text'),
+    caption: $('caption'),
+    captionBody: $('caption-body'),
+    finale: $('finale'),
+    reflection: $('finale-reflection'),
+    doorNote: $('finale-door-note'),
+    finaleTime: $('finale-time'),
+    countdown: $('finale-countdown'),
+    reopen: $('finale-reopen'),
+    artifactBtn: $('finale-artifact'),
+    artifactCanvas: $('finale-canvas'),
+    artNumber: $('finale-art-number'),
+    artNote: $('finale-art-note'),
+    gift: $('finale-gift'),
+    finaleInstall: $('finale-install'),
+    lightbox: $('artifact-lightbox'),
+    preview: $('artifact-preview'),
+    saveLink: $('artifact-save'),
+    closeLightbox: $('artifact-close'),
+    installed: $('installed-screen'),
+    installedTitle: document.querySelector('#installed-screen .installed-title'),
+    installedSub: document.querySelector('#installed-screen .installed-sub'),
+    installedKicker: document.querySelector('#installed-screen .installed-kicker'),
+  };
+
+  const player = window.SanctuaryPlayer;
+  const mist = window.SanctuaryMist;
+  const audio = window.SanctuaryAudio;
+
+  const giftMode = new URLSearchParams(window.location.search).get('gift') === '1';
+  const standalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.navigator.standalone === true;
+
+  let path = [];
+  let pos = 0;
+  let threshold = 0;
+  let entered = false;
+  let finaleOpen = false;
+  let mistPending = false;
+  let mistUsed = false;
+  let thresholdPassed = false;
+  let whisperShown = false;
+  let doorForceOpen = false;
+  let reflectionKey = 'even';
+  let reflectionVariant = 0;
+  let archiveNumber = 'P000-00';
+  let lockInterval = 0;
+
+  const metrics = {
+    holds: 0,
+    holdTime: 0,
+    quickSwipes: 0,
+    dwell: [],
+  };
+
+  let shownAt = performance.now();
+  let lastAdvanceAt = 0;
+  let lastTricksterAt = 0;
+  let lastWhisperHaptic = 0;
+  let lastHoldHaptic = 0;
+  let lastBeatHaptic = 0;
+  let idleTimer = 0;
+  let mistTimer = 0;
+  let whisperTimer = 0;
+  let finaleTimer = 0;
+  let holdTimer = 0;
+  let pointerState = null;
+  let holdStartedAt = 0;
+  let wheelLockedAt = 0;
+  let deferredPrompt = null;
+  let entryAnimator = null;
+
+  /* ------------------------------------------------------------------ */
+  /* small helpers                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function shuffle(list) {
+    const array = list.slice();
+    for (let index = array.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [array[index], array[swap]] = [array[swap], array[index]];
+    }
+    return array;
+  }
+
+  function stageKey(clip) {
+    if (clip && STAGE_ORDER.includes(clip.stage)) return clip.stage;
+    const archetype = String((clip && clip.archetype) || '').toLowerCase();
+    if (archetype === 'shadow') return 'shadow';
+    if (archetype === 'trickster') return 'trickster_abyss';
+    if (archetype === 'calm') return 'calm';
+    return 'path';
+  }
+
+  function isFogClip(clip) {
+    const category = String((clip && clip.soundCategory) || '').toLowerCase();
+    return category === 'fog' || category === 'rain';
+  }
+
+  function mistBusy() {
+    return Boolean(mist && typeof mist.isBusy === 'function' && mist.isBusy());
+  }
+
+  function haptic(pattern) {
+    if (typeof navigator.vibrate !== 'function') return;
+    try {
+      navigator.vibrate(pattern);
+    } catch (_) {
+      /* haptics are a courtesy, never a requirement */
+    }
+  }
+
+  function hapticOnce(key, pattern, cooldown) {
+    const now = performance.now();
+    if (key === 'hold') {
+      if (now - lastHoldHaptic < cooldown) return;
+      lastHoldHaptic = now;
+    } else if (key === 'whisper') {
+      if (now - lastWhisperHaptic < cooldown) return;
+      lastWhisperHaptic = now;
+    } else if (key === 'beat') {
+      if (now - lastBeatHaptic < cooldown) return;
+      lastBeatHaptic = now;
+    }
+    haptic(pattern);
+  }
+
+  function readLock() {
+    try {
+      const value = Number(localStorage.getItem(STORAGE.lock) || 0);
+      return Number.isFinite(value) ? value : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function writeLock(timestamp) {
+    try {
+      localStorage.setItem(STORAGE.lock, String(timestamp));
+    } catch (_) {
+      /* the timer is still shown for this visit */
+    }
+  }
+
+  function clearLock() {
+    try {
+      localStorage.removeItem(STORAGE.lock);
+    } catch (_) {
+      /* nothing to clear */
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* session path вЂ” two circles of fifteen, or one passage of ten        */
+  /* ------------------------------------------------------------------ */
+
+  function buildPath(clips) {
+    const full = clips.length >= FULL_SESSION;
+    const cycles = full ? 2 : 1;
+    const perCycle = full ? CYCLE_LENGTH : clips.length;
+    const buckets = new Map(STAGE_ORDER.map((stage) => [stage, []]));
+    shuffle(clips).forEach((clip) => buckets.get(stageKey(clip)).push(clip));
+    buckets.forEach((bucket, stage) => buckets.set(stage, shuffle(bucket)));
+
+    const result = [];
+    for (let cycle = 0; cycle < cycles; cycle += 1) {
+      const counts = STAGE_ORDER.map((_, index) =>
+        Math.round((STAGE_WEIGHTS[index] / CYCLE_LENGTH) * perCycle)
+      );
+      let allocated = counts.reduce((sum, value) => sum + value, 0);
+      let guard = 0;
+      while (allocated < perCycle && guard < 20) {
+        const candidates = STAGE_ORDER.map((stage, index) => ({ stage, index })).filter(
+          (entry) => buckets.get(entry.stage).length > counts[entry.index]
+        );
+        if (!candidates.length) break;
+        counts[candidates[0].index] += 1;
+        allocated += 1;
+        guard += 1;
+      }
+
+      const cycleClips = [];
+      STAGE_ORDER.forEach((stage, index) => {
+        const bucket = buckets.get(stage);
+        for (let take = 0; take < counts[index]; take += 1) {
+          const clip = bucket.shift();
+          if (clip) cycleClips.push(clip);
+        }
+      });
+
+      if (cycleClips.length < perCycle) {
+        for (const stage of STAGE_ORDER) {
+          const bucket = buckets.get(stage);
+          while (bucket.length && cycleClips.length < perCycle) {
+            cycleClips.push(bucket.shift());
+          }
+        }
+      }
+      result.push(...cycleClips);
+    }
+
+    return result.filter(Boolean);
+  }
+
+  function ensureFogAtThreshold(session, index) {
+    if (!session.length) return session;
+    const at = Math.max(0, Math.min(index, session.length - 1));
+    if (isFogClip(session[at])) return session;
+    let swapAt = -1;
+    for (let cursor = at + 1; cursor < session.length; cursor += 1) {
+      if (isFogClip(session[cursor])) {
+        swapAt = cursor;
+        break;
+      }
+    }
+    if (swapAt < 0) {
+      for (let cursor = 0; cursor < at; cursor += 1) {
+        if (isFogClip(session[cursor])) {
+          swapAt = cursor;
+          break;
+        }
+      }
+    }
+    if (swapAt >= 0) {
+      const swap = session[at];
+      session[at] = session[swapAt];
+      session[swapAt] = swap;
+    }
+    return session;
+  }
+
+  function resetSession() {
+    path = buildPath(CLIPS);
+    const full = path.length >= FULL_SESSION;
+    threshold = full ? 14 : Math.max(0, Math.min(4, path.length - 2));
+    ensureFogAtThreshold(path, threshold);
+    pos = 0;
+    mistPending = false;
+    mistUsed = false;
+    thresholdPassed = false;
+    whisperShown = false;
+    metrics.holds = 0;
+    metrics.holdTime = 0;
+    metrics.quickSwipes = 0;
+    metrics.dwell.length = 0;
+    lastAdvanceAt = 0;
+    shownAt = performance.now();
+    if (player) player.warm(path[0]).catch(() => {});
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* language                                                            */
+  /* ------------------------------------------------------------------ */
+
+  function applyLanguage(next) {
+    lang = next === 'ru' ? 'ru' : 'en';
+    try {
+      localStorage.setItem(STORAGE.lang, lang);
+    } catch (_) {
+      /* the choice still holds for this visit */
+    }
+    document.documentElement.lang = lang;
+    document.title = t('title');
+
+    if (dom.entryKicker) dom.entryKicker.textContent = t('entryKicker');
+    if (dom.entryTitle) dom.entryTitle.textContent = t('entryTitle');
+    if (dom.entrySub) dom.entrySub.textContent = t('entrySub');
+    if (dom.enterBtn) dom.enterBtn.textContent = t('enter');
+    if (dom.installBtn) dom.installBtn.textContent = t('install');
+    if (dom.barrier) dom.barrier.textContent = t('barrier');
+    if (dom.giftNote) dom.giftNote.textContent = t('giftNote');
+    if (dom.mistHint) dom.mistHint.textContent = t('mistHint');
+    if (dom.installBtn && !deferredPrompt) dom.installBtn.hidden = true;
+    if (dom.finaleInstall) dom.finaleInstall.textContent = t('installFinale');
+    if (dom.artNote) dom.artNote.textContent = t('archiveNote');
+    if (dom.gift) dom.gift.textContent = t('gift');
+    if (dom.saveLink) dom.saveLink.textContent = t('save');
+    if (dom.closeLightbox) dom.closeLightbox.textContent = t('close');
+    if (dom.preview) dom.preview.alt = t('archiveAlt');
+    if (dom.doorNote) dom.doorNote.textContent = t('doorNote');
+    if (dom.installedKicker) dom.installedKicker.textContent = 'Yoursanctuary';
+    if (dom.installedTitle) dom.installedTitle.textContent = t('installedTitle');
+    if (dom.installedSub) dom.installedSub.textContent = t('installedSub');
+    if (dom.reopen && !dom.reopen.hidden) dom.reopen.textContent = t('reopen');
+
+    document.querySelectorAll('.lang-switch-btn').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.lang === lang);
+    });
+
+    updatePresence();
+    updateCaption();
+    if (whisperShown) {
+      dom.whisperKicker.textContent = t('whisperKicker');
+      dom.whisperText.textContent = t('whisper');
+    }
+    if (finaleOpen) {
+      dom.reflection.textContent = reflectionText();
+      dom.artNote.textContent = t('archiveNote');
+      tickLock();
+    }
+  }
+
+  function updatePresence() {
+    const now = new Date();
+    const seed = now.getFullYear() * 53 + (now.getMonth() + 1) * 31 + now.getDate();
+    const count = 96 + ((seed * 17 + now.getHours() * 7) % 240);
+    const locale = lang === 'ru' ? 'ru-RU' : 'en-US';
+    if (dom.presenceCount) dom.presenceCount.textContent = count.toLocaleString(locale);
+    if (dom.presenceLabel) dom.presenceLabel.textContent = t('presence');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* entry canvas вЂ” five quiet landscapes, never the same one twice      */
+  /* ------------------------------------------------------------------ */
+
+  function mulberry32(seed) {
+    let value = seed >>> 0;
+    return function random() {
+      value += 0x6d2b79f5;
+      let current = value;
+      current = Math.imul(current ^ (current >>> 15), current | 1);
+      current ^= current + Math.imul(current ^ (current >>> 7), current | 61);
+      return ((current ^ (current >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function createEntryAnimator() {
+    const canvas = dom.entryCanvas;
+    if (!canvas) return { start() {}, stop() {} };
+    const ctx = canvas.getContext('2d');
+    const motifs = ['mountains', 'sea', 'forest', 'dunes', 'stars'];
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let raf = 0;
+    let running = false;
+    let startedAt = performance.now();
+    let lastDraw = 0;
+    let motif = 'mountains';
+    let layout = null;
+
+    function readHistory() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE.entryHistory) || '[]');
+        return Array.isArray(raw) ? raw.filter((item) => motifs.includes(item)) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function chooseMotif() {
+      const history = readHistory();
+      const recent = history.slice(-5);
+      const options = motifs.filter((item) => !recent.includes(item));
+      const pool = options.length ? options : motifs;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      history.push(chosen);
+      try {
+        localStorage.setItem(STORAGE.entryHistory, JSON.stringify(history.slice(-5)));
+      } catch (_) {
+        /* the landscape still changes with every visit */
+      }
+      return chosen;
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(1, canvas.clientWidth || window.innerWidth);
+      height = Math.max(1, canvas.clientHeight || window.innerHeight);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildLayout();
+    }
+
+    function buildLayout() {
+      const random = mulberry32((Date.now() & 0xffff) + motif.length * 7919);
+      if (motif === 'mountains') {
+        layout = {
+          ridges: [0, 1, 2, 3].map((index) => ({
+            base: 0.5 + index * 0.075,
+            amp: 0.075 - index * 0.012,
+            freq: 1.1 + index * 0.35,
+            phase: random() * Math.PI * 2,
+            color: `rgba(${18 + index * 3},${22 + index * 3},${25 + index * 3},${
+              0.62 + index * 0.11
+            })`,
+          })),
+        };
+      } else if (motif === 'sea') {
+        layout = {
+          waves: [0, 1, 2, 3, 4, 5].map((index) => ({
+            base: 0.54 + index * 0.072,
+            amp: 0.01 + index * 0.006,
+            freq: 2 + index * 0.7,
+            speed: 0.35 + index * 0.12,
+            phase: random() * Math.PI * 2,
+            alpha: 0.1 + index * 0.045,
+          })),
+        };
+      } else if (motif === 'forest') {
+        layout = {
+          rows: [0, 1, 2].map((row) => {
+            const count = 10 + row * 6;
+            return {
+              alpha: 0.26 + row * 0.28,
+              width: 0.008 + row * 0.006,
+              trunks: Array.from({ length: count }, () => ({
+                x: random(),
+                top: 0.06 + random() * (0.3 - row * 0.05),
+                phase: random() * Math.PI * 2,
+                lean: (random() - 0.5) * 0.02,
+              })),
+            };
+          }),
+        };
+      } else if (motif === 'dunes') {
+        layout = {
+          ridges: [0, 1, 2, 3, 4].map((index) => ({
+            base: 0.56 + index * 0.08,
+            amp: 0.035 - index * 0.005,
+            freq: 0.9 + index * 0.4,
+            phase: random() * Math.PI * 2,
+            color: `rgba(${34 + index * 12},${28 + index * 9},${22 + index * 6},${
+              0.4 + index * 0.12
+            })`,
+          })),
+        };
+      } else {
+        layout = {
+          stars: Array.from({ length: 150 }, () => ({
+            x: random(),
+            y: random() * 0.78,
+            r: 0.4 + random() * 1.5,
+            phase: random() * Math.PI * 2,
+            speed: 0.4 + random() * 1.6,
+          })),
+        };
+      }
+    }
+
+    function paintSky(top, mid, bottom) {
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, top);
+      sky.addColorStop(0.6, mid);
+      sky.addColorStop(1, bottom);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function paintGlow(x, y, radius, alpha) {
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      glow.addColorStop(0, `rgba(214,199,178,${alpha})`);
+      glow.addColorStop(0.42, `rgba(214,199,178,${alpha * 0.34})`);
+      glow.addColorStop(1, 'rgba(214,199,178,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    function paintMist(y, heightBand, alpha) {
+      const band = ctx.createLinearGradient(0, y, 0, y + heightBand);
+      band.addColorStop(0, 'rgba(210,218,213,0)');
+      band.addColorStop(0.48, `rgba(210,218,213,${alpha})`);
+      band.addColorStop(1, 'rgba(210,218,213,0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(0, y, width, heightBand);
+    }
+
+    function drawMountains(time) {
+      paintSky('#090c0f', '#0b0e10', '#070709');
+      paintGlow(width * 0.58, height * 0.36, width * 0.6, 0.16);
+      const phase = (time / 16) * Math.PI * 2;
+      layout.ridges.forEach((ridge, index) => {
+        const drift = Math.sin(phase + ridge.phase) * width * 0.008 * (index + 1);
+        ctx.beginPath();
+        ctx.moveTo(-width * 0.1, height * 1.02);
+        for (let x = -width * 0.1; x <= width * 1.1; x += width / 56) {
+          const nx = x / width;
+          const y =
+            height * ridge.base +
+            Math.sin(nx * ridge.freq * Math.PI * 2 + ridge.phase) * height * ridge.amp +
+            Math.sin(nx * 7.3 + ridge.phase * 1.7) * height * 0.012;
+          ctx.lineTo(x + drift, y);
+        }
+        ctx.lineTo(width * 1.1, height * 1.02);
+        ctx.closePath();
+        ctx.fillStyle = ridge.color;
+        ctx.fill();
+        if (index < 3) {
+          paintMist(height * (ridge.base - 0.05), height * 0.18, 0.05);
+        }
+      });
+      paintMist(height * 0.82, height * 0.2, 0.05);
+    }
+
+    function drawSea(time) {
+      paintSky('#0a0d11', '#0c1114', '#070709');
+      paintGlow(width * 0.68, height * 0.3, width * 0.52, 0.2);
+      const sea = ctx.createLinearGradient(0, height * 0.5, 0, height);
+      sea.addColorStop(0, 'rgba(16,24,28,0.9)');
+      sea.addColorStop(1, 'rgba(7,7,9,1)');
+      ctx.fillStyle = sea;
+      ctx.fillRect(0, height * 0.5, width, height * 0.5);
+      ctx.strokeStyle = 'rgba(214,199,178,0.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, height * 0.5);
+      ctx.lineTo(width, height * 0.5);
+      ctx.stroke();
+      const phase = (time / 16) * Math.PI * 2;
+      layout.waves.forEach((wave) => {
+        ctx.beginPath();
+        for (let x = -width * 0.05; x <= width * 1.05; x += width / 60) {
+          const nx = x / width;
+          const y =
+            height * wave.base +
+            Math.sin(nx * wave.freq * Math.PI * 2 + phase * wave.speed + wave.phase) *
+              height * wave.amp;
+          if (x <= -width * 0.05) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(210,218,213,${wave.alpha})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      for (let index = 0; index < 26; index += 1) {
+        const nx = ((index * 37) % 100) / 100;
+        const ny = 0.56 + (((index * 53) % 40) / 100) * 0.4;
+        const flicker = 0.5 + 0.5 * Math.sin(phase * 1.4 + index);
+        ctx.fillStyle = `rgba(245,245,240,${0.04 + flicker * 0.05})`;
+        ctx.fillRect(nx * width, ny * height, width * 0.02, 1);
+      }
+      paintMist(height * 0.48, height * 0.16, 0.06);
+    }
+
+    function drawForest(time) {
+      paintSky('#0a0d0c', '#0c100e', '#070709');
+      paintGlow(width * 0.38, height * 0.3, width * 0.55, 0.12);
+      paintMist(height * 0.36, height * 0.3, 0.09);
+      const phase = (time / 16) * Math.PI * 2;
+      layout.rows.forEach((row) => {
+        row.trunks.forEach((trunk) => {
+          const sway = Math.sin(phase + trunk.phase) * width * 0.003;
+          const x = trunk.x * width + sway;
+          const top = trunk.top * height;
+          const trunkWidth = Math.max(2, row.width * width);
+          ctx.fillStyle = `rgba(7,9,10,${row.alpha})`;
+          ctx.beginPath();
+          ctx.moveTo(x - trunkWidth * 0.5, height);
+          ctx.lineTo(x - trunkWidth * 0.32 + trunk.lean * height, top);
+          ctx.lineTo(x + trunkWidth * 0.32 + trunk.lean * height, top);
+          ctx.lineTo(x + trunkWidth * 0.5, height);
+          ctx.closePath();
+          ctx.fill();
+        });
+        paintMist(height * 0.34, height * 0.34, 0.045);
+      });
+      paintMist(height * 0.86, height * 0.18, 0.06);
+    }
+
+    function drawDunes(time) {
+      paintSky('#0d0c0a', '#14110d', '#070709');
+      paintGlow(width * 0.32, height * 0.34, width * 0.62, 0.18);
+      const phase = (time / 16) * Math.PI * 2;
+      layout.ridges.forEach((ridge, index) => {
+        const drift = Math.sin(phase + ridge.phase) * width * 0.006 * (index + 1);
+        ctx.beginPath();
+        ctx.moveTo(-width * 0.1, height * 1.02);
+        for (let x = -width * 0.1; x <= width * 1.1; x += width / 40) {
+          const nx = x / width;
+          const y =
+            height * ridge.base +
+            Math.sin(nx * ridge.freq * Math.PI * 2 + ridge.phase) * height * ridge.amp;
+          ctx.lineTo(x + drift, y);
+        }
+        ctx.lineTo(width * 1.1, height * 1.02);
+        ctx.closePath();
+        ctx.fillStyle = ridge.color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(214,199,178,0.06)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      paintMist(height * 0.5, height * 0.2, 0.04);
+    }
+
+    function drawStars(time) {
+      paintSky('#06080c', '#0a0e13', '#070709');
+      const band = ctx.createLinearGradient(0, height * 0.1, width, height * 0.72);
+      band.addColorStop(0, 'rgba(210,218,213,0)');
+      band.addColorStop(0.44, 'rgba(210,218,213,0.055)');
+      band.addColorStop(0.56, 'rgba(214,199,178,0.04)');
+      band.addColorStop(1, 'rgba(210,218,213,0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(0, 0, width, height);
+      const phase = (time / 16) * Math.PI * 2;
+      layout.stars.forEach((star) => {
+        const twinkle = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(phase * star.speed + star.phase));
+        ctx.fillStyle = `rgba(245,245,240,${0.12 + twinkle * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(star.x * width, star.y * height, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.beginPath();
+      ctx.moveTo(0, height * 0.88);
+      for (let x = 0; x <= width; x += width / 44) {
+        const nx = x / width;
+        ctx.lineTo(
+          x,
+          height * 0.86 +
+            Math.sin(nx * 3.1 * Math.PI * 2 + 1.2) * height * 0.03 +
+            Math.sin(nx * 11 + 0.4) * height * 0.012
+        );
+      }
+      ctx.lineTo(width, height);
+      ctx.lineTo(0, height);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(7,7,9,0.94)';
+      ctx.fill();
+    }
+
+    function frame(now) {
+      if (!running) return;
+      if (!reduceMotion && now - lastDraw < 32) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastDraw = now;
+      const time = reduceMotion ? 0 : ((now - startedAt) / 1000) % 16;
+      ctx.clearRect(0, 0, width, height);
+      if (motif === 'mountains') drawMountains(time);
+      else if (motif === 'sea') drawSea(time);
+      else if (motif === 'forest') drawForest(time);
+      else if (motif === 'dunes') drawDunes(time);
+      else drawStars(time);
+      if (!reduceMotion) raf = requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      if (!layout) motif = chooseMotif();
+      resize();
+      startedAt = performance.now();
+      lastDraw = 0;
+      if (reduceMotion) {
+        lastDraw = performance.now();
+        frame(performance.now());
+      } else {
+        raf = requestAnimationFrame(frame);
+      }
+    }
+
+    function stop() {
+      running = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
+
+    window.addEventListener('resize', () => {
+      if (running) resize();
+    });
+
+    return { start, stop, chooseMotif };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* captions, progress, whisper                                         */
+  /* ------------------------------------------------------------------ */
+
+  function captionText(clip) {
+    if (!clip) return '';
+    if (lang === 'ru') return clip.caption_ru || clip.title_ru || clip.title || '';
+    return clip.caption_en || clip.title || clip.caption_ru || '';
+  }
+
+  function updateCaption() {
+    if (!dom.captionBody) return;
+    const clip = path[pos];
+    const text = captionText(clip);
+    if (dom.captionBody.textContent !== text) dom.captionBody.textContent = text;
+  }
+
+  function showCaption() {
+    if (!dom.caption) return;
+    dom.caption.classList.remove('is-visible');
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => dom.caption.classList.add('is-visible'));
+    });
+  }
+
+  function updateProgress() {
+    if (!dom.progress) return;
+    const total = Math.max(1, path.length);
+    dom.progress.style.width = `${((pos + 1) / total) * 100}%`;
+  }
+
+  function showWhisper() {
+    if (whisperShown) return;
+    whisperShown = true;
+    dom.whisperKicker.textContent = t('whisperKicker');
+    dom.whisperText.textContent = t('whisper');
+    dom.whisper.classList.add('is-visible');
+    hapticOnce('whisper', 4, 6000);
+    clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => {
+      dom.whisper.classList.remove('is-visible');
+    }, WHISPER_VISIBLE_MS);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* rendering the stream                                                */
+  /* ------------------------------------------------------------------ */
+
+  function renderFrame(options = {}) {
+    const clip = path[pos];
+    if (!clip) return;
+    shownAt = performance.now();
+    updateCaption();
+    updateProgress();
+    if (player) {
+      player.show(clip, path[pos + 1] || null, { fromMist: Boolean(options.fromMist) }).catch(() => {});
+    }
+    if (audio) audio.playFor(clip, { index: pos, total: path.length });
+    showCaption();
+    window.trackSanctuaryEvent &&
+      window.trackSanctuaryEvent('scene', { index: pos, total: path.length });
+
+    clearTimeout(finaleTimer);
+    if (pos >= path.length - 1) {
+      finaleTimer = setTimeout(() => {
+        if (pos === path.length - 1 && !finaleOpen) openFinale();
+      }, LAST_FRAME_FINALE_MS);
+    }
+
+    if (
+      pos === threshold &&
+      !thresholdPassed &&
+      !mistUsed &&
+      isFogClip(clip) &&
+      mist &&
+      dom.mistCanvas
+    ) {
+      mistPending = true;
+      clearTimeout(mistTimer);
+      mistTimer = setTimeout(() => {
+        mistPending = false;
+        if (pos === threshold && !thresholdPassed) startMistScene();
+      }, MIST_DELAY_MS);
+    }
+  }
+
+  function goTo(index, options = {}) {
+    if (index < 0 || index >= path.length) return;
+    const dwell = performance.now() - shownAt;
+    if (dwell > 0 && dwell < 10 * 60 * 1000) metrics.dwell.push(dwell);
+    pos = index;
+    renderFrame(options);
+  }
+
+  function startMistScene() {
+    if (!mist || !dom.mistCanvas || mistBusy()) return;
+    mistUsed = true;
+    clearTimeout(idleTimer);
+    clearTimeout(holdTimer);
+    if (player) player.setIdle(false);
+    dom.stage.classList.remove('is-resting');
+    dom.stage.classList.add('is-story-active');
+    if (audio) audio.setStoryReveal(0);
+    mist.init(dom.mistCanvas, dom.stage, { hintEl: dom.mistHint });
+    mist.start({
+      hintEl: dom.mistHint,
+      onPrime: () => {
+        if (audio) {
+          audio.primeAudioGesture();
+          audio.enableSoundscape();
+        }
+      },
+      onProgress: (percent) => {
+        if (audio) audio.setStoryReveal(percent);
+      },
+      onCleared: () => {
+        thresholdPassed = true;
+        if (audio) audio.setStoryReveal(null);
+        dom.stage.classList.remove('is-story-active');
+        window.trackSanctuaryEvent && window.trackSanctuaryEvent('mist_cleared');
+        setTimeout(() => {
+          if (pos !== threshold) {
+            restartIdle();
+            return;
+          }
+          goTo(threshold + 1, { fromMist: true });
+          hapticOnce('beat', [5, 80, 5], 3000);
+          setTimeout(() => {
+            if (pos === threshold + 1) showWhisper();
+          }, WHISPER_DELAY_MS);
+          restartIdle();
+        }, CLEAN_FRAME_MS);
+      },
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* navigation, hold, trickster                                         */
+  /* ------------------------------------------------------------------ */
+
+  function beginHold() {
+    if (holdStartedAt) return;
+    holdStartedAt = performance.now();
+    metrics.holds += 1;
+    dom.stage.classList.add('is-held');
+    if (player) player.setHold(true);
+    if (audio) audio.setHold(true);
+    hapticOnce('hold', 5, 9000);
+  }
+
+  function endHold() {
+    if (!holdStartedAt) return;
+    metrics.holdTime += performance.now() - holdStartedAt;
+    holdStartedAt = 0;
+    dom.stage.classList.remove('is-held');
+    if (player) player.setHold(false);
+    if (audio) audio.setHold(false);
+  }
+
+  function restartIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!entered || finaleOpen || mistBusy() || mistPending) return;
+      dom.stage.classList.add('is-resting');
+      if (player) player.setIdle(true);
+    }, IDLE_MS);
+  }
+
+  function wake() {
+    dom.stage.classList.remove('is-resting');
+    if (player) player.setIdle(false);
+    restartIdle();
+  }
+
+  function triggerTrickster() {
+    const now = performance.now();
+    if (now - lastTricksterAt < 6000) return;
+    lastTricksterAt = now;
+    dom.stage.classList.add('is-trickster');
+    haptic(4);
+    if (audio) {
+      audio.setHold(true);
+      setTimeout(() => audio.setHold(false), 170);
+    }
+    setTimeout(() => dom.stage.classList.remove('is-trickster'), 820);
+  }
+
+  function softenNextFrame() {
+    const next = path[pos + 1];
+    if (!next) return;
+    const heavy = stageKey(next) === 'shadow' || stageKey(next) === 'trickster_abyss';
+    if (!heavy) return;
+    const used = new Set(path.slice(0, pos + 1).map((clip) => clip.id));
+    const calm = path.findIndex(
+      (clip, index) =>
+        index > pos + 1 &&
+        stageKey(clip) === 'calm' &&
+        (clip.soundCategory === 'water' || clip.soundCategory === 'fog') &&
+        !used.has(clip.id)
+    );
+    if (calm > -1) {
+      const swap = path[pos + 1];
+      path[pos + 1] = path[calm];
+      path[calm] = swap;
+    }
+  }
+
+  function registerAdvance() {
+    const now = performance.now();
+    const gap = now - lastAdvanceAt;
+    lastAdvanceAt = now;
+    if (gap > 0 && gap < 1500) {
+      metrics.quickSwipes += 1;
+      triggerTrickster();
+      softenNextFrame();
+    }
+  }
+
+  function advance() {
+    if (!entered || finaleOpen || mistBusy() || mistPending) return;
+    wake();
+    if (pos >= path.length - 1) {
+      openFinale();
+      return;
+    }
+    registerAdvance();
+    goTo(pos + 1);
+  }
+
+  function retreat() {
+    if (!entered || finaleOpen || mistBusy() || mistPending) return;
+    if (pos <= 0) return;
+    wake();
+    goTo(pos - 1);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* entry and stage events                                              */
+  /* ------------------------------------------------------------------ */
+
+  function enterSpace() {
+    if (entered) return;
+    entered = true;
+    if (audio) {
+      audio.unlock();
+      audio.primeAudioGesture();
+      audio.enableSoundscape();
+    }
+    if (entryAnimator) entryAnimator.stop();
+    dom.entry.classList.add('is-open');
+    setTimeout(() => {
+      dom.entry.hidden = true;
+    }, 760);
+    dom.stage.hidden = false;
+    pos = 0;
+    renderFrame();
+    restartIdle();
+    window.trackSanctuaryEvent && window.trackSanctuaryEvent('session_start');
+  }
+
+  function bindEntry() {
+    if (standalone && dom.entry) dom.entry.classList.add('is-standalone');
+
+    document.querySelectorAll('.lang-switch-btn').forEach((button) => {
+      button.addEventListener('click', () => applyLanguage(button.dataset.lang));
+    });
+
+    if (dom.enterBtn) {
+      dom.enterBtn.addEventListener('pointerdown', () => {
+        if (audio) audio.unlock();
+      });
+      dom.enterBtn.addEventListener('click', () => enterSpace());
+    }
+
+    let entryStart = null;
+    dom.entry.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button, a')) return;
+      entryStart = { x: event.clientX, y: event.clientY, at: performance.now() };
+      if (audio) audio.unlock();
+    });
+    dom.entry.addEventListener('pointerup', (event) => {
+      if (!entryStart) return;
+      const dx = event.clientX - entryStart.x;
+      const dy = event.clientY - entryStart.y;
+      const elapsed = performance.now() - entryStart.at;
+      entryStart = null;
+      if (elapsed < 900 && dy < -44 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        if (audio) {
+          audio.unlock();
+          audio.primeAudioGesture();
+        }
+        enterSpace();
+      }
+    });
+
+    if (dom.installBtn) {
+      dom.installBtn.addEventListener('click', () => promptInstall());
+    }
+  }
+
+  function bindStage() {
+    dom.stage.addEventListener('pointerdown', (event) => {
+      if (!entered || finaleOpen) return;
+      if (mistBusy() || mistPending) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      pointerState = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        at: performance.now(),
+        moved: false,
+      };
+      wake();
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (pointerState && !pointerState.moved) beginHold();
+      }, HOLD_DELAY_MS);
+    });
+
+    dom.stage.addEventListener('pointermove', (event) => {
+      if (!pointerState || event.pointerId !== pointerState.id) return;
+      const dx = event.clientX - pointerState.x;
+      const dy = event.clientY - pointerState.y;
+      if (Math.hypot(dx, dy) > 14) {
+        pointerState.moved = true;
+        clearTimeout(holdTimer);
+        if (holdStartedAt) endHold();
+      }
+    });
+
+    const finishPointer = (event) => {
+      if (!pointerState || event.pointerId !== pointerState.id) return;
+      clearTimeout(holdTimer);
+      const state = pointerState;
+      pointerState = null;
+      const dx = event.clientX - state.x;
+      const dy = event.clientY - state.y;
+      const elapsed = performance.now() - state.at;
+      if (holdStartedAt) {
+        endHold();
+        return;
+      }
+      const thresholdPx = Math.max(44, dom.stage.clientHeight * 0.06);
+      if (Math.abs(dy) >= thresholdPx && Math.abs(dy) > Math.abs(dx) * 1.15 && elapsed < 1400) {
+        if (dy < 0) advance();
+        else retreat();
+      }
+    };
+
+    dom.stage.addEventListener('pointerup', finishPointer);
+    dom.stage.addEventListener('pointercancel', () => {
+      clearTimeout(holdTimer);
+      pointerState = null;
+      if (holdStartedAt) endHold();
+    });
+
+    dom.stage.addEventListener(
+      'wheel',
+      (event) => {
+        if (!entered || finaleOpen || mistBusy() || mistPending) return;
+        event.preventDefault();
+        const now = performance.now();
+        if (now - wheelLockedAt < 520) return;
+        wheelLockedAt = now;
+        if (event.deltaY > 8) advance();
+        else if (event.deltaY < -8) retreat();
+      },
+      { passive: false }
+    );
+
+    dom.stage.addEventListener('contextmenu', (event) => event.preventDefault());
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !dom.lightbox.hidden) {
+        closeArtifact();
+        return;
+      }
+      if (!entered || finaleOpen) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight' || event.key === ' ') {
+        event.preventDefault();
+        advance();
+      } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        retreat();
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* finale, door and archive card                                       */
+  /* ------------------------------------------------------------------ */
+
+  function computeReflectionKey(record) {
+    if (!record) return 'even';
+    const average =
+      record.dwell && record.dwell.length
+        ? record.dwell.reduce((sum, value) => sum + value, 0) / record.dwell.length
+        : 4200;
+    if (record.holds >= 2 || record.holdTime >= 3500) return 'held';
+    if (record.quickSwipes >= 2 || average < 2000) return 'quick';
+    return 'even';
+  }
+
+  function reflectionText() {
+    const pack = (I18N[lang] || I18N.en).reflections || I18N.en.reflections;
+    const variants = pack[reflectionKey] || pack.even;
+    return variants[reflectionVariant % variants.length] || variants[0];
+  }
+
+  function makeArchiveNumber(seed) {
+    const first = 100 + (seed % 900);
+    const second = 10 + (Math.floor(seed / 97) % 90);
+    return `P${first}-${second}`;
+  }
+
+  function drawSpacedText(context, text, x, y, spacing, align) {
+    const characters = Array.from(text);
+    const widths = characters.map((character) => context.measureText(character).width);
+    const total = widths.reduce((sum, value) => sum + value, 0) + spacing * (characters.length - 1);
+    let cursor = align === 'center' ? x - total / 2 : x;
+    characters.forEach((character, index) => {
+      context.fillText(character, cursor, y);
+      cursor += widths[index] + spacing;
+    });
+    return total;
+  }
+
+  function buildArtifact(record, number) {
+    const canvas = dom.artifactCanvas;
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    const seedBase = `${number}|${record ? record.holds : 0}|${record ? record.quickSwipes : 0}|${
+      record ? record.dwell.length : 0
+    }`;
+    let seed = 0;
+    for (let index = 0; index < seedBase.length; index += 1) {
+      seed = (seed * 31 + seedBase.charCodeAt(index)) >>> 0;
+    }
+    const random = mulberry32(seed || 1);
+
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#080a0d');
+    sky.addColorStop(0.52, '#0c0f12');
+    sky.addColorStop(1, '#070709');
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
+
+    const glow = context.createRadialGradient(
+      width * (0.3 + random() * 0.4),
+      height * (0.24 + random() * 0.14),
+      0,
+      width * 0.5,
+      height * 0.34,
+      width * 0.62
+    );
+    glow.addColorStop(0, 'rgba(214,199,178,0.2)');
+    glow.addColorStop(0.45, 'rgba(214,199,178,0.06)');
+    glow.addColorStop(1, 'rgba(214,199,178,0)');
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+
+    const ridges = 4 + Math.floor(random() * 2);
+    for (let layer = 0; layer < ridges; layer += 1) {
+      const base = 0.5 + layer * 0.086;
+      const amplitude = 0.06 - layer * 0.009;
+      const frequency = 1 + layer * 0.42 + random() * 0.2;
+      const phase = random() * Math.PI * 2;
+      context.beginPath();
+      context.moveTo(-20, height);
+      for (let x = -20; x <= width + 20; x += width / 48) {
+        const nx = x / width;
+        const y =
+          height * base +
+          Math.sin(nx * frequency * Math.PI * 2 + phase) * height * amplitude +
+          Math.sin(nx * 8.7 + phase * 2) * height * 0.01;
+        context.lineTo(x, y);
+      }
+      context.lineTo(width + 20, height);
+      context.closePath();
+      context.fillStyle = `rgba(${13 + layer * 4},${16 + layer * 4},${18 + layer * 4},${
+        0.52 + layer * 0.12
+      })`;
+      context.fill();
+      const mist = context.createLinearGradient(
+        0,
+        height * (base - 0.04),
+        0,
+        height * (base + 0.12)
+      );
+      mist.addColorStop(0, 'rgba(210,218,213,0)');
+      mist.addColorStop(0.5, 'rgba(210,218,213,0.035)');
+      mist.addColorStop(1, 'rgba(210,218,213,0)');
+      context.fillStyle = mist;
+      context.fillRect(0, height * (base - 0.04), width, height * 0.18);
+    }
+
+    for (let grain = 0; grain < 700; grain += 1) {
+      context.fillStyle = `rgba(245,245,240,${0.012 + random() * 0.03})`;
+      context.fillRect(random() * width, random() * height, 1, 1);
+    }
+
+    context.strokeStyle = 'rgba(214,199,178,0.18)';
+    context.lineWidth = 1;
+    context.strokeRect(18.5, 18.5, width - 37, height - 37);
+
+    context.fillStyle = 'rgba(214,199,178,0.82)';
+    context.font = '300 10px "JetBrains Mono", monospace';
+    context.textBaseline = 'middle';
+    context.textAlign = 'left';
+    drawSpacedText(context, 'YOURSANCTUARY', width / 2, 48, 3.6, 'center');
+
+    context.fillStyle = 'rgba(245,245,240,0.86)';
+    context.font = '300 21px "Cormorant Garamond", Georgia, serif';
+    context.textAlign = 'center';
+    context.fillText(t('cardLine'), width / 2, height - 92);
+
+    context.fillStyle = 'rgba(214,199,178,0.8)';
+    context.font = '300 13px "JetBrains Mono", monospace';
+    context.textAlign = 'left';
+    context.fillText(`в„– ${number}`, 38, height - 44);
+
+    const date = new Date();
+    const stamp = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(
+      date.getDate()
+    ).padStart(2, '0')}`;
+    context.textAlign = 'right';
+    context.fillStyle = 'rgba(245,245,240,0.42)';
+    context.font = '300 11px "JetBrains Mono", monospace';
+    context.fillText(stamp, width - 38, height - 44);
+    context.textAlign = 'left';
+
+    dom.artifactBtn.setAttribute('aria-label', `${t('archiveAlt')} ${number}`);
+  }
+
+  function saveSessionRecord() {
+    const record = {
+      holds: metrics.holds,
+      holdTime: metrics.holdTime,
+      quickSwipes: metrics.quickSwipes,
+      dwell: metrics.dwell.slice(-40),
+      number: archiveNumber,
+      key: reflectionKey,
+      variant: reflectionVariant,
+      at: Date.now(),
+    };
+    try {
+      localStorage.setItem(STORAGE.lastSession, JSON.stringify(record));
+    } catch (_) {
+      /* the card still exists for this evening */
+    }
+    return record;
+  }
+
+  function restoreRecord() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE.lastSession) || 'null');
+      if (!raw || typeof raw !== 'object') return null;
+      return raw;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function openFinale(options = {}) {
+    if (finaleOpen) return;
+    finaleOpen = true;
+    entered = false;
+    clearTimeout(idleTimer);
+    clearTimeout(mistTimer);
+    clearTimeout(holdTimer);
+    clearTimeout(whisperTimer);
+    endHold();
+    if (audio) audio.stop();
+    if (player) player.pause();
+    if (entryAnimator) entryAnimator.stop();
+    dom.whisper.classList.remove('is-visible');
+    dom.entry.hidden = true;
+
+    const stored = options.restored ? restoreRecord() : null;
+    const record = stored || saveSessionRecord();
+    if (stored) {
+      metrics.holds = stored.holds || 0;
+      metrics.quickSwipes = stored.quickSwipes || 0;
+      metrics.dwell.length = 0;
+      (stored.dwell || []).forEach((value) => metrics.dwell.push(value));
+      archiveNumber = stored.number || makeArchiveNumber(Date.now() >>> 0);
+      reflectionKey = stored.key || computeReflectionKey(stored);
+      reflectionVariant = stored.variant || 0;
+    } else {
+      reflectionKey = computeReflectionKey(record);
+      reflectionVariant = Math.floor(Math.random() * 2);
+      const seed = (Date.now() + metrics.holds * 137 + metrics.quickSwipes * 31) >>> 0;
+      archiveNumber = makeArchiveNumber(seed);
+      saveSessionRecord();
+    }
+
+    if (!options.restored) writeLock(Date.now() + SESSION_LOCK_MS);
+    if (giftMode) clearLock();
+
+    dom.reflection.textContent = reflectionText();
+    dom.doorNote.textContent = t('doorNote');
+    dom.artNote.textContent = t('archiveNote');
+    dom.artNumber.textContent = `в„– ${archiveNumber}`;
+    dom.gift.textContent = t('gift');
+    dom.finaleInstall.textContent = t('installFinale');
+    dom.finaleInstall.hidden = !deferredPrompt || standalone;
+    buildArtifact(record, archiveNumber);
+    doorForceOpen = false;
+    dom.reopen.hidden = true;
+    dom.finale.hidden = false;
+    requestAnimationFrame(() => dom.finale.classList.add('is-visible'));
+    dom.finale.setAttribute('aria-hidden', 'false');
+    startLockTicker();
+    hapticOnce('beat', [5, 80, 5], 3000);
+    window.trackSanctuaryEvent && window.trackSanctuaryEvent('finale');
+  }
+
+  function formatRemaining(milliseconds) {
+    const total = Math.max(0, Math.floor(milliseconds / 1000));
+    const hours = String(Math.floor(total / 3600)).padStart(2, '0');
+    const minutes = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
+    const seconds = String(total % 60).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
+
+  function startLockTicker() {
+    clearInterval(lockInterval);
+    tickLock();
+    lockInterval = setInterval(tickLock, 1000);
+  }
+
+  function tickLock() {
+    if (!dom.countdown) return;
+    const remaining = doorForceOpen ? 0 : Math.max(0, readLock() - Date.now());
+    dom.countdown.textContent = formatRemaining(remaining);
+    if (remaining <= 0) {
+      dom.doorNote.textContent = t('doorOpen');
+      dom.reopen.hidden = false;
+      dom.reopen.textContent = t('reopen');
+    } else {
+      dom.doorNote.textContent = t('doorNote');
+      dom.reopen.hidden = true;
+    }
+  }
+
+  function secretUnlock() {
+    if (doorForceOpen) return;
+    doorForceOpen = true;
+    clearLock();
+    hapticOnce('beat', [5, 80, 5], 3000);
+    tickLock();
+  }
+
+  function closeArtifact() {
+    dom.lightbox.classList.remove('is-visible');
+    setTimeout(() => {
+      dom.lightbox.hidden = true;
+    }, 420);
+  }
+
+  function openArtifact() {
+    if (!dom.artifactCanvas) return;
+    const url = dom.artifactCanvas.toDataURL('image/png');
+    dom.preview.src = url;
+    dom.saveLink.href = url;
+    dom.saveLink.download = `${t('saveName')}-${archiveNumber}.png`;
+    dom.saveLink.textContent = t('save');
+    dom.closeLightbox.textContent = t('close');
+    dom.lightbox.hidden = false;
+    requestAnimationFrame(() => dom.lightbox.classList.add('is-visible'));
+  }
+
+  function restartFromFinale() {
+    clearLock();
+    clearInterval(lockInterval);
+    doorForceOpen = false;
+    dom.finale.classList.remove('is-visible');
+    setTimeout(() => {
+      dom.finale.hidden = true;
+    }, 700);
+    dom.finale.setAttribute('aria-hidden', 'true');
+    finaleOpen = false;
+    entered = false;
+    resetSession();
+    dom.stage.hidden = true;
+    dom.entry.hidden = false;
+    dom.entry.classList.remove('is-open');
+    dom.whisper.classList.remove('is-visible');
+    if (entryAnimator) entryAnimator.start();
+    updatePresence();
+  }
+
+  function shareGift() {
+    const url = new URL('./?gift=1', window.location.href).href;
+    const data = {
+      title: 'Yoursanctuary',
+      text: t('shareText'),
+      url,
+    };
+    if (navigator.share) {
+      navigator.share(data).catch(() => {});
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          dom.artNote.textContent = t('copied');
+          setTimeout(() => {
+            dom.artNote.textContent = t('archiveNote');
+          }, 3200);
+        })
+        .catch(() => {});
+    }
+  }
+
+  function bindFinale() {
+    dom.artifactBtn.addEventListener('click', openArtifact);
+    dom.closeLightbox.addEventListener('click', closeArtifact);
+    dom.lightbox.addEventListener('click', (event) => {
+      if (event.target === dom.lightbox) closeArtifact();
+    });
+    dom.gift.addEventListener('click', shareGift);
+    dom.finaleInstall.addEventListener('click', () => promptInstall());
+    dom.reopen.addEventListener('click', restartFromFinale);
+
+    const swipes = [];
+    let secretStart = null;
+    dom.finaleTime.addEventListener('pointerdown', (event) => {
+      secretStart = { x: event.clientX, y: event.clientY, at: performance.now() };
+    });
+    dom.finaleTime.addEventListener('pointerup', (event) => {
+      if (!secretStart) return;
+      const dx = event.clientX - secretStart.x;
+      const dy = event.clientY - secretStart.y;
+      secretStart = null;
+      if (dy > 46 && Math.abs(dy) > Math.abs(dx) * 1.3) {
+        const now = performance.now();
+        swipes.push(now);
+        while (swipes.length && now - swipes[0] > 2600) swipes.shift();
+        if (swipes.length >= 3) {
+          swipes.length = 0;
+          secretUnlock();
+        }
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && audio) audio.stop(0.3);
+      if (!document.hidden && entered && !finaleOpen) {
+        if (player) player.setIdle(false);
+        if (audio && path[pos]) {
+          audio.playFor(path[pos], { index: pos, total: path.length });
+        }
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* PWA                                                                 */
+  /* ------------------------------------------------------------------ */
+
+  function showInstalled() {
+    if (!dom.installed) return;
+    dom.installed.hidden = false;
+    requestAnimationFrame(() => dom.installed.classList.add('is-visible'));
+    setTimeout(() => {
+      dom.installed.classList.remove('is-visible');
+      setTimeout(() => {
+        dom.installed.hidden = true;
+      }, 800);
+    }, 4200);
+  }
+
+  function promptInstall() {
+    if (!deferredPrompt) return;
+    const prompt = deferredPrompt;
+    deferredPrompt = null;
+    dom.finaleInstall.hidden = true;
+    dom.installBtn.hidden = true;
+    prompt.prompt();
+    prompt.userChoice.catch(() => {});
+  }
+
+  function bindPwa() {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredPrompt = event;
+      if (dom.installBtn) dom.installBtn.hidden = standalone;
+      if (dom.finaleInstall) dom.finaleInstall.hidden = false;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      dom.installBtn.hidden = true;
+      dom.finaleInstall.hidden = true;
+      showInstalled();
+    });
+
+    if (dom.installed) {
+      dom.installed.addEventListener('click', () => {
+        dom.installed.classList.remove('is-visible');
+        setTimeout(() => {
+          dom.installed.hidden = true;
+        }, 500);
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* deferred analytics and service worker                               */
+  /* ------------------------------------------------------------------ */
+
+  function bindDeferred() {
+    window.trackSanctuaryEvent = function track(name, properties) {
+      try {
+        if (window.umami && typeof window.umami.track === 'function') {
+          window.umami.track(name, properties || {});
+        }
+      } catch (_) {
+        /* analytics never interrupts the space */
+      }
+    };
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        if (document.querySelector('script[data-sanctuary-analytics]')) return;
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = 'https://cloud.umami.is/script.js';
+        script.setAttribute('data-website-id', '98b1238a-4891-4ea4-b7ea-2b054f78a98d');
+        script.setAttribute('data-sanctuary-analytics', '1');
+        document.head.appendChild(script);
+      }, 3000);
+
+      setTimeout(() => {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      }, 2000);
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* boot                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function boot() {
+    resetSession();
+    applyLanguage(lang);
+    bindEntry();
+    bindStage();
+    bindFinale();
+    bindPwa();
+    bindDeferred();
+
+    if (giftMode) {
+      clearLock();
+      dom.giftNote.hidden = false;
+    }
+
+    entryAnimator = createEntryAnimator();
+    entryAnimator.start();
+
+    const lockAt = readLock();
+    if (!giftMode && lockAt > Date.now()) {
+      setTimeout(() => {
+        dom.entry.hidden = true;
+        dom.stage.hidden = true;
+        openFinale({ restored: true });
+      }, 700);
+    }
+  }
+
+  boot();
+})();

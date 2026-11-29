@@ -1,0 +1,16 @@
+# Private owner files — never published.
+concept.md
+AGENTS.md
+
+# Local secrets (API keys for Timeweb S3, Cloudflare, Pixabay and friends).
+.env
+.env.*
+*.env
+timeweb.env
+
+# Local build noise.
+__pycache__/
+*.pyc
+_backup_*
+.DS_Store
+Thumbs.db
