@@ -1,155 +1,205 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
-  <title>Yoursanctuary — Slow down when your thoughts won't stop</title>
-  <meta name="description" content="A closed vertical space where you can slow down and raise your awareness. Just watch. Free, no sign-up. Замедлись, когда мысли не останавливаются." />
-  <meta name="theme-color" content="#070709" />
-  <meta name="color-scheme" content="dark" />
-  <meta name="application-name" content="Yoursanctuary" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Yoursanctuary" />
-  <meta name="format-detection" content="telephone=no" />
-  <link rel="canonical" href="https://yoursanctuary.ru/" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./favicon.ico" sizes="48x48 32x32" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=10" />
-
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Yoursanctuary" />
-  <meta property="og:title" content="Yoursanctuary — Slow down when your thoughts won't stop" />
-  <meta property="og:description" content="A closed space where you can slow down and raise your awareness. Just watch." />
-  <meta property="og:url" content="https://yoursanctuary.ru/" />
-  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:locale" content="en_US" />
-  <meta property="og:locale:alternate" content="ru_RU" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Yoursanctuary" />
-  <meta name="twitter:description" content="Slow down when your thoughts won't stop." />
-  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png" />
-
-  <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Yoursanctuary",
-      "url": "https://yoursanctuary.ru/",
-      "applicationCategory": "LifestyleApplication",
-      "operatingSystem": "Any",
-      "browserRequirements": "Requires JavaScript and HTML5 video",
-      "inLanguage": ["en", "ru"],
-      "isAccessibleForFree": true,
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-      "description": "A closed vertical space where you can slow down and raise your awareness. Just watch.",
-      "screenshot": "https://yoursanctuary.ru/og-preview.png"
-    }
+  <meta charset="utf-8">
+  <meta name="description" content="Yoursanctuary — a quiet zero-UI space when thoughts won't stop. Three minutes of atmospheric visuals and pure sound before sleep. Тихое пространство без кнопок и шума, чтобы успокоить мысли.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#060607">
+  <script>
+    window.trackSanctuaryEvent = function (name, props) {
+      try { window.umami && typeof window.umami.track === 'function' && window.umami.track(name, props || {}); } catch (_) {}
+    };
+    /* Analytics is attached only after the tab spinner has stopped: the
+       external tracker must never hold the browser progress bar at ~70%. */
+    (function () {
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          try {
+            var analytics = document.createElement('script');
+            analytics.async = true;
+            analytics.src = 'https://cloud.umami.is/script.js';
+            analytics.setAttribute('data-website-id', '98b1238a-4891-4ea4-b7ea-2b054f78a98d');
+            analytics.setAttribute('data-do-not-track', 'true');
+            document.head.appendChild(analytics);
+          } catch (_) {}
+        }, 3000);
+      }, { once: true });
+    })();
   </script>
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Yoursanctuary">
+  <meta name="application-name" content="Yoursanctuary">
+  <title>Yoursanctuary — Quiet Space for Sleep & Calm | Тихое пространство перед сном</title>
+  <link rel="canonical" href="https://yoursanctuary.ru">
+  <meta property="og:site_name" content="Yoursanctuary">
+  <meta property="og:title" content="Yoursanctuary — Quiet Space for Sleep & Calm | Тихое пространство перед сном">
+  <meta property="og:description" content="An interactive quiet space to calm overthinking, relieve stress and anxiety before sleep. Ambient nature visuals, soundscapes, no ads or feeds.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://yoursanctuary.ru">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=142">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Yoursanctuary — Quiet Space for Sleep & Calm | Тихое пространство перед сном">
+  <meta name="twitter:description" content="An interactive quiet space to calm overthinking, relieve stress and anxiety before sleep. Ambient nature visuals, soundscapes, no ads or feeds.">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=142">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Yoursanctuary","url":"https://yoursanctuary.ru","applicationCategory":"HealthApplication","description":"An interactive zero-UI quiet space with ambient visuals and soundscapes to calm overthinking, relieve stress, and slow down before sleep."}</script>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=142">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=142">
+  <link rel="icon" href="/favicon.ico?v=142">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
+  <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
+  <link rel="stylesheet" href="style.css?v=142">
 </head>
 <body>
-  <div id="entry" class="entry">
-    <canvas id="entry-canvas" class="entry-canvas" aria-hidden="true"></canvas>
-    <div class="entry-shade" aria-hidden="true"></div>
-
-    <header class="entry-topbar">
-      <div class="lang-switch" role="group" aria-label="Language">
-        <button type="button" class="lang-switch-btn is-active" data-lang="en">EN</button>
-        <span class="lang-switch-sep" aria-hidden="true">/</span>
-        <button type="button" class="lang-switch-btn" data-lang="ru">RU</button>
+  <script>window.SANCTUARY_MAINTENANCE = false; if (window.SANCTUARY_MAINTENANCE) document.documentElement.dataset.maintenance = 'true';</script>
+<main class="stage" id="stage">
+    <section class="slide is-active" data-tag="Shadow">
+      <div class="media" aria-hidden="true"></div>
+      <span class="tag">01 / BEGINNING</span>
+    </section>
+    <section class="slide" data-tag="Trickster">
+      <div class="media" aria-hidden="true"></div>
+      <span class="tag">02 / DEPTH</span>
+    </section>
+    <section class="slide" data-tag="Abyss">
+      <div class="media" aria-hidden="true"></div>
+      <span class="tag">02 / DEPTH</span>
+    </section>
+    <section class="slide" data-tag="Calm">
+      <div class="media" aria-hidden="true"></div>
+      <span class="tag">03 / SILENCE</span>
+    </section>
+    <section class="slide" data-tag="Path">
+      <div class="media" aria-hidden="true"></div>
+      <span class="tag">04 / EXIT</span>
+    </section>
+    <div class="video-slots" aria-hidden="true">
+      <video id="playerCurrent" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
+      <video id="playerNext" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
+    </div>
+    <div class="dream-atmosphere" aria-hidden="true"></div>
+    <canvas id="story-mist-canvas" class="story-mist-canvas" hidden></canvas>
+    <div id="story-3d-stage" class="story-3d-stage" hidden></div>
+    <div class="session-progress" aria-hidden="true">
+      <span class="session-progress-fill" id="session-progress-fill"></span>
+    </div>
+    <div class="cycle-whisper" id="cycle-whisper" aria-live="polite" aria-hidden="true">
+      <span class="cycle-whisper-kicker" id="cycle-whisper-kicker"></span>
+      <span class="cycle-whisper-rule" aria-hidden="true"></span>
+      <span class="cycle-whisper-text" id="cycle-whisper-text"></span>
+      <span class="cycle-whisper-rule" aria-hidden="true"></span>
+    </div>
+    <div class="bottom-hud" id="bottomHud">
+      <div class="caption" id="caption" aria-live="polite" aria-hidden="true">
+        <span class="caption-kicker" id="captionKicker"></span>
+        <span class="caption-body caption-line" id="captionBody"></span>
       </div>
-      <p class="quiet-presence" id="quiet-presence">
-        <span id="presence-count">—</span>
-        <span id="presence-label">quiet presences</span>
-      </p>
-    </header>
+      <button class="like-btn" id="likeBtn" type="button" aria-label="Like this frame" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 20.2c-.3 0-.6-.1-.8-.3C7.4 16.7 3 13 3 8.6 3 6 5 4 7.5 4c1.6 0 3.1.8 4.5 2.4C13.4 4.8 14.9 4 16.5 4 19 4 21 6 21 8.6c0 4.4-4.4 8.1-8.2 11.3-.2.2-.5.3-.8.3Z" fill="none" stroke="currentColor" stroke-width="1.15"/>
+        </svg>
+      </button>
+      <div class="double-tap-heart" id="doubleTapHeart" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M12 20.2c-.3 0-.6-.1-.8-.3C7.4 16.7 3 13 3 8.6 3 6 5 4 7.5 4c1.6 0 3.1.8 4.5 2.4C13.4 4.8 14.9 4 16.5 4 19 4 21 6 21 8.6c0 4.4-4.4 8.1-8.2 11.3-.2.2-.5.3-.8.3Z"/></svg>
+      </div>
+    </div>
+</main>
 
+  <div class="entry" id="entry" role="dialog" aria-label="Entrance to the sanctuary">
+    <canvas class="entry-abstract" id="entry-abstract-canvas" aria-hidden="true"></canvas>
+    <div class="entry-abstract-shade" aria-hidden="true"></div>
+    <div class="entry-topbar">
+      <div class="lang-switch" id="lang-switch" role="group" aria-label="Language">
+      <button class="lang-switch-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
+      <span class="lang-switch-sep" aria-hidden="true">/</span>
+      <button class="lang-switch-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
+      <div class="quiet-presence quiet-presence--top" id="entry-presence" aria-live="polite">
+        <span class="presence-dot" aria-hidden="true"></span>
+        <span class="presence-text" data-presence>IN SILENCE NOW: 0</span>
+      </div>
+    </div>
     <div class="entry-copy">
-      <p class="entry-kicker" id="entry-kicker">A quiet space</p>
-      <h1 class="entry-title" id="entry-title">Slow down when your thoughts won't stop</h1>
-      <p class="entry-sub" id="entry-sub">A closed space where you can slow down and raise your awareness. Just watch.</p>
-      <p class="entry-gift" id="gift-note" hidden>You were handed 3 minutes of silence</p>
+      <p class="entry-kicker">A QUIET SPACE</p>
+      <h1 class="entry-title">When thoughts<br>won’t stop</h1>
+
+    </div>
+<div class="entry-lock" id="entry-lock" hidden aria-live="polite">
+      <p class="entry-lock-kicker" id="entry-lock-kicker">THE DOOR IS CLOSED</p>
+      <span class="entry-lock-rail" aria-hidden="true"><i id="entry-lock-light"></i></span>
+      <p class="entry-lock-time" id="entry-lock-time">02:00:00</p>
+      <p class="entry-lock-hint" id="entry-lock-hint">The silence is still here</p>
+    </div>
+    <div class="entry-gesture-guide" id="entry-gesture-guide" aria-hidden="true">
+      <span class="guide-thread"><i></i></span>
+      <span class="guide-line" id="guide-line-1">Swipe up to enter</span>
+
     </div>
 
-    <div class="entry-enter">
-      <button type="button" id="entry-enter-btn" class="entry-btn">Install the app</button>
-      <p class="entry-install-guide" id="entry-install-guide" hidden>Tap Share in your browser bar → Add to Home Screen to open in full screen.</p>
+    <div class="entry-install-offer" id="entry-install-offer">
+      <button class="entry-install" id="install-btn" type="button">Install app</button>
+      <p class="entry-install-hint" id="entry-install-hint" hidden></p>
+    </div>
+    <div class="entry-floor">
+<p class="entry-sub entry-floor-sub">Before sleep, after a hard day,<br>or between calls</p>
+    </div>
+    <div class="entry-installed-note" id="entry-installed-note" hidden>
+      <h2 class="installed-title">Sanctuary installed</h2>
+      <p class="installed-sub">Close the browser and open it from your home screen</p>
     </div>
 
-    <footer class="entry-floor">
-      <button type="button" id="install-btn" class="install-offer" hidden>Install the app</button>
-      <p class="entry-barrier" id="entry-barrier">Free and no sign-up. No accounts, no profiles, no inflated counters.</p>
-      <button type="button" id="entry-web-continue" class="entry-web-continue">Continue in browser</button>
-    </footer>
+
   </div>
 
-  <main id="stage" class="stage" hidden>
-    <div class="session-progress" aria-hidden="true"><span id="session-progress-fill" class="session-progress-fill"></span></div>
 
-    <div class="video-slots">
-      <video id="playerCurrent" class="player-video is-current" muted playsinline webkit-playsinline disablepictureinpicture preload="none"></video>
-      <video id="playerNext" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="none"></video>
+  <section class="finale" id="finale" hidden aria-label="Final reflection">
+    <video class="finale-session-video" id="finale-session-video" muted loop playsinline preload="metadata" disablepictureinpicture aria-hidden="true"></video>
+    <div class="ambient-mesh ambient-mesh--finale" aria-hidden="true">
+      <span class="ambient-orb ambient-orb--indigo"></span>
+      <span class="ambient-orb ambient-orb--amber"></span>
+      <span class="ambient-orb ambient-orb--smoke"></span>
     </div>
-
-    <div class="stage-shade" aria-hidden="true"></div>
-    <canvas id="mist-canvas" class="mist-canvas" hidden></canvas>
-
-    <div class="bottom-hud">
-      <p class="caption" id="caption">
-        <span class="caption-body" id="caption-body"></span>
-      </p>
-    </div>
-  </main>
-
-  <section id="finale" class="finale" hidden aria-hidden="true">
+    <div class="finale-glow" aria-hidden="true"></div>
     <div class="finale-shell">
-      <span class="finale-divider" aria-hidden="true"></span>
-      <p class="finale-door-note" id="finale-door-note">The door stays closed for two hours. The space needs the night.</p>
-      <p class="finale-reflection" id="finale-reflection"></p>
-
-      <div class="finale-time" id="finale-time">
-        <span class="finale-countdown" id="finale-countdown">02:00:00</span>
-        <button type="button" id="finale-reopen" class="finale-notify" hidden>Come back later</button>
+      <div class="finale-divider finale-divider--top" aria-hidden="true"></div>
+      <p class="finale-reflection" id="finale-reflection" aria-live="polite">You lingered where the gaze usually slips past. The space remembered that response.</p>
+      <p class="finale-door-note" id="finale-door-note">The door closes for two hours so the silence can settle</p>
+      <div class="finale-time">
+        <p class="finale-countdown" id="finale-countdown">02:00:00</p>
+        <button class="finale-notify" id="notify-return" type="button">Notify me in 2 hours</button>
       </div>
-
-      <span class="finale-divider finale-divider--bottom" aria-hidden="true"></span>
-
+      <div class="finale-divider finale-divider--bottom" aria-hidden="true"></div>
       <div class="finale-art-block">
-        <p class="finale-art-note" id="finale-art-note">A print of this passage, numbered in the archive.</p>
-        <button type="button" id="finale-artifact" class="finale-artifact" aria-label="Open the archive card">
-          <canvas id="finale-canvas" width="512" height="640"></canvas>
-        </button>
+        <p class="finale-art-note" id="finale-art-note">A unique painting from this session</p>
+        <div class="finale-artifact" id="finale-artifact" hidden>
+          <canvas id="session-artifact" width="1080" height="1350" aria-label="Your quiet artifact"></canvas>
+        </div>
       </div>
-
-      <button type="button" id="finale-gift" class="finale-gift">Give silence</button>
-      <button type="button" id="finale-install" class="finale-install" hidden>Install the app</button>
+      <button class="finale-gift" id="share-silence" type="button">Share</button>
+      <div class="finale-divider finale-divider--last" aria-hidden="true"></div>
     </div>
   </section>
 
-  <div id="artifact-lightbox" class="lightbox" hidden>
-    <div class="lightbox-inner" role="dialog" aria-modal="true" aria-label="Archive card">
-      <img id="artifact-preview" class="lightbox-image" alt="Your numbered archive card" />
-      <div class="lightbox-actions">
-        <a id="artifact-save" class="lightbox-save" download="yoursanctuary-card.png">Save the image</a>
-        <button type="button" id="artifact-close" class="lightbox-close">Close</button>
-      </div>
-    </div>
+  <div class="art-lightbox" id="art-lightbox" hidden aria-modal="true" role="dialog" aria-label="Artwork">
+    <button class="art-lightbox-close" id="art-lightbox-close" type="button" aria-label="Close">×</button>
+    <img class="art-lightbox-image" id="art-lightbox-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+    <a class="art-lightbox-save" id="art-lightbox-save" download="sanctuary-artifact.png">Save artwork</a>
   </div>
 
-  <div id="installed-screen" class="installed" hidden>
-    <p class="installed-kicker">Yoursanctuary</p>
-    <h2 class="installed-title">Your personal space is installed</h2>
-    <p class="installed-sub">Open the app to watch full screen</p>
-  </div>
-
-  <script src="./videos-data.js?v=10"></script>
-  <script src="./player.js?v=10"></script>
-  <script src="./mist.js?v=10"></script>
-  <script src="./audio.js?v=10"></script>
-  <script src="./app.js?v=10"></script>
+  <script>
+    window.__deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      window.__deferredInstallPrompt = event;
+    });
+  </script>
+  <script src="videos-data.js?v=142"></script>
+  <script src="./player.js?v=142"></script>
+  <script src="./assets/three.min.js?v=142"></script>
+  <script src="./stories.js?v=142"></script>
+  <script src="app.js?v=142"></script>
 </body>
 </html>

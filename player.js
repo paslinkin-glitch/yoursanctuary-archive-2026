@@ -1,4 +1,4 @@
-/* Yoursanctuary — SanctuaryPlayer (v10, production v140 mechanics restored).
+/* Yoursanctuary — SanctuaryPlayer (v137).
  *
  * One small isolated video layer. It owns exactly two <video> elements and no
  * poster image: the stream itself is the picture, from the very first frame.
@@ -8,8 +8,8 @@
  *
  * One show(clip, nextClip, opts) does:
  *   1. pick the source by device class and never by the current link: every
- *      phone / tablet gets the compact 720p twin (url720, 1.37-2.15 MB,
- *      720x1280) so a 4G session never stalls, every desktop gets the full
+ *      phone / tablet gets the compact 720p twin (url720, 1.37–2.15 MB,
+ *      720×1280) so a 4G session never stalls, every desktop gets the full
  *      1080p studio file (url1080). The level is decided once per device, so
  *      it cannot jump in the middle of a session;
  *   2. if the hidden slot already holds that source, promote it — the outgoing
@@ -17,37 +17,29 @@
  *      320 ms of pure opacity (no transform, filter or black curtain);
  *   3. otherwise load the source into the hidden slot, keep playing whatever is
  *      on screen, and swap the moment the new frame reports loadeddata/playing;
- *   4. once the visible clip really plays, fetch nextClip into the hidden slot
- *      after 360 ms, so a prewarm never steals the channel from the frame that
- *      is on screen.
+ *   4. once the visible clip really plays, fetch nextClip into the hidden slot.
  *
  * warm(clip) preloads the very first frame into #playerCurrent while the entry
  * screen is still up, so the swipe up opens a live picture, not a buffer.
  *
- * The mist handoff asks show() for fadeMs 950 / opts.fromMist and never reveals
- * a frame below readyState 2, re-checking twice at 450 ms.
- *
  * Public surface (window.SanctuaryPlayer):
- *   show(clip, nextClip, opts)  warm(clip)  setRate(rate)  setHold(on)
- *   setIdle(on)  pause()  resume()  duration()  snapshot()  destroy()
- *   sourceFor(clip)  isMobileDevice()  onLoop(clip)  init()
+ *   show(clip, nextClip, opts)  warm(clip)  setRate(rate)  pause()  resume()
+ *   duration()  snapshot()  destroy()  onLoop(clip)  init()
+ * opts.fadeMs overrides the 320 ms crossfade for that one handoff (the mist
+ * story hands over with 950 ms); snapshot() reports the active stream level
+ * as '1080' or '720'.
  */
 (function () {
   'use strict';
 
   var LOOP_EDGE = 0.15;
   var LOOP_START = 0.04;
+  var MOBILE_MAX_WIDTH = 900;
+  // v137: a soft but quick handoff. 320 ms of pure opacity crossfade keeps two
+  // hardware decoders overlapped only briefly and releases the outgoing slot at
+  // 360 ms, so the next frame starts warming ~300 ms earlier than in v136.
   var FADE_MS = 320;
-  // The outgoing slot is released 40 ms after the 320 ms fade, so the next
-  // frame starts warming ~300 ms earlier than it would after a long handoff.
   var HANDOFF_MS = FADE_MS + 40;
-  // The mist story hands over with a silk 950 ms dissolve. Even there the new
-  // frame is only promoted at readyState >= 2, re-checked at 450 and 900 ms.
-  var MIST_FADE_MS = 950;
-  var MIST_READY_MS = 450;
-  var MIST_READY_STEPS = 2;
-  var HOLD_RATE = 0.45;
-  var IDLE_RATE = 0.82;
 
   var current = null;
   var next = null;
@@ -62,14 +54,11 @@
   var currentFadeMs = FADE_MS;
   var currentShowPending = false;
   var rate = 1;
-  var held = false;
-  var idle = false;
   var ready = false;
   var destroyed = false;
   var warmTimer = 0;
   var handoffTimer = 0;
   var coldTimer = 0;
-  var showWaiters = [];
   var mobile = detectMobile();
 
   var api = {
@@ -78,49 +67,53 @@
     show: show,
     warm: warm,
     setRate: setRate,
-    setHold: setHold,
-    setIdle: setIdle,
     pause: pause,
     resume: resume,
     duration: duration,
     snapshot: snapshot,
     destroy: destroy,
     init: init,
-    sourceFor: sourceFor,
-    isMobileDevice: detectMobile,
   };
   window.SanctuaryPlayer = api;
 
-  // The device decides the level, once, for the whole session. navigator.
-  // connection is deliberately not consulted: iOS Safari does not expose it,
-  // and a phone that reports nothing was pulling the heavy 1080p file over 4G.
   function detectMobile() {
     try {
       var ua = navigator.userAgent || '';
       if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
-      // iPadOS reports itself as MacIntel, but only a touch screen has more
-      // than one touch point.
       if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
-      // Any other phone or tablet that advertises a coarse, non-hovering
-      // pointer gets the light stream as well. A desktop keeps the studio file.
-      return (
-        window.matchMedia('(pointer: coarse)').matches &&
-        window.matchMedia('(hover: none)').matches
-      );
+      return window.matchMedia('(max-width: ' + MOBILE_MAX_WIDTH + 'px)').matches;
     } catch (_) {
       return false;
     }
   }
 
   function levelOf(src) {
-    // /mp4-720/, /mp4-720-4k/ and /mp4-720-px/ are all the light stream.
+    // v139: /mp4-720/, /mp4-720-4k/ and /mp4-720-px/ are all the light stream.
     return /\/mp4-720(?:-[a-z0-9]+)?\//.test(String(src || '')) ? '720' : '1080';
+  }
+
+  // v140: the link decides the stream, not the device. Only a cellular link, a
+  // data-saver preference or a 2G/3G report is held on the crisp 2400 kbps
+  // 720x1280 twin; Wi-Fi, home internet, an iPhone on Wi-Fi and every desktop
+  // get the studio 1080x1920 CRF 16 master. No bandwidth guessing, no
+  // mid-session downgrade of an already loaded source.
+  function isCellularOrConstrained() {
+    try {
+      var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!connection) return false;
+      if (connection.type === 'cellular') return true;
+      if (connection.saveData === true) return true;
+      var effectiveType = String(connection.effectiveType || '').toLowerCase();
+      return effectiveType === 'slow-2g' || effectiveType === '2g' || effectiveType === '3g';
+    } catch (_) {
+      return false;
+    }
   }
 
   function sourceFor(clip) {
     if (!clip) return '';
-    if (mobile) return clip.url720 || clip.url1080 || clip.url || '';
-    return clip.url1080 || clip.url || clip.url720 || '';
+    if (isCellularOrConstrained()) return clip.url720 || clip.url1080 || clip.url || '';
+    return clip.url1080 || clip.url720 || clip.url || '';
   }
 
   function other(video) {
@@ -137,22 +130,10 @@
     video.setAttribute('webkit-playsinline', '');
     video.setAttribute('disablepictureinpicture', '');
     video.preload = 'auto';
-    // Only a hidden slot is ever re-pointed. The active slot is never reset
-    // while it is streaming: that is what used to expose a black frame.
     if (video.getAttribute('src') !== src) {
       video.setAttribute('src', src);
-      try {
-        video.load();
-      } catch (_) {
-        /* the slot still streams on its own */
-      }
+      try { video.load(); } catch (_) {}
     }
-  }
-
-  function desiredRate() {
-    if (held) return HOLD_RATE;
-    if (idle) return IDLE_RATE;
-    return rate;
   }
 
   function playVideo(video) {
@@ -160,48 +141,16 @@
     video.muted = true;
     video.defaultMuted = true;
     video.playsInline = true;
-    try {
-      video.playbackRate = desiredRate();
-    } catch (_) {
-      /* Safari can refuse while metadata is absent; the next play fixes it. */
-    }
+    video.playbackRate = rate;
     var promise = video.play();
     if (promise && typeof promise.catch === 'function') promise.catch(function () {});
   }
 
-  function settleShow(value) {
-    var waiters = showWaiters;
-    showWaiters = [];
-    waiters.forEach(function (resolve) {
-      try {
-        resolve(value);
-      } catch (_) {
-        /* a superseded caller is allowed to be gone */
-      }
-    });
-  }
-
-  function waitForShow(limitMs) {
-    return new Promise(function (resolve) {
-      var done = false;
-      var timer = window.setTimeout(function () {
-        if (done) return;
-        done = true;
-        resolve(false);
-      }, limitMs);
-      showWaiters.push(function (value) {
-        if (done) return;
-        done = true;
-        window.clearTimeout(timer);
-        resolve(value);
-      });
-    });
-  }
-
   // Put `target` on screen: it fades in at z-index 2 while `outgoing` holds the
   // previous picture at z-index 1, and is paused only after the crossfade ends.
-  // The fade length is per handoff via --player-fade-ms: 320 ms by default and
-  // 950 ms for the mist story.
+  // v137: the fade is 320 ms by default (soft, but short enough that the two
+  // decoders barely overlap), still per handoff via --player-fade-ms; the mist
+  // story asks for 950 ms and keeps its silk handoff.
   function handOver(target, outgoing, fadeMs) {
     if (!target) return;
     var duration = Number(fadeMs);
@@ -220,11 +169,7 @@
       handoffTimer = window.setTimeout(function () {
         if (destroyed || outgoing === target) return;
         outgoing.classList.remove('is-outgoing');
-        try {
-          outgoing.pause();
-        } catch (_) {
-          /* already paused */
-        }
+        try { outgoing.pause(); } catch (_) {}
       }, duration + 60);
     }
     target.classList.remove('is-outgoing');
@@ -233,8 +178,6 @@
 
   function scheduleWarmFollowing() {
     window.clearTimeout(warmTimer);
-    // 360 ms after the frame on screen really plays. On a stalled link that
-    // prewarm is a retry anyway; it must never compete with the visible clip.
     warmTimer = window.setTimeout(function () {
       if (!destroyed) warmFollowing();
     }, HANDOFF_MS);
@@ -255,9 +198,12 @@
     nextSrc = '';
     handOver(current, outgoing, fadeMs);
     playVideo(current);
-    settleShow(true);
     scheduleWarmFollowing();
   }
+
+  // v136: the live channel measurement is gone on purpose. The stream level is
+  // a property of the device (720p phones, 1080p desktops), so nothing can
+  // downgrade or upgrade a session halfway through and force a fresh load().
 
   function bind(video) {
     if (!video || video.dataset.playerBound === '1') return;
@@ -268,25 +214,22 @@
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.setAttribute('disablepictureinpicture', '');
-
     var onReady = function () {
       if (destroyed) return;
       if (video === pending) {
         promotePending();
         return;
       }
-      // The entry frame may finish buffering after the swipe up has already
-      // asked for it. Reveal it the moment data is playable instead of
-      // waiting for a second event and showing a black screen.
+      // v135: the entry frame may finish buffering after the swipe up has
+      // already asked for it. Reveal it the moment data is playable instead of
+      // waiting for a second `playing` event and showing a black screen.
       if (video === current && currentShowPending && !video.classList.contains('is-current')) {
         currentShowPending = false;
         handOver(current, next, currentFadeMs);
         playVideo(current);
-        settleShow(true);
         scheduleWarmFollowing();
       }
     };
-
     video.addEventListener('loadeddata', onReady);
     video.addEventListener('canplay', onReady);
     video.addEventListener('playing', function () {
@@ -299,9 +242,7 @@
       if (!video.classList.contains('is-current')) {
         currentShowPending = false;
         handOver(video, other(video), currentFadeMs);
-        settleShow(true);
       }
-      // The real start of playback resets the 360 ms prewarm clock.
       scheduleWarmFollowing();
     });
     video.addEventListener('timeupdate', function () {
@@ -309,18 +250,10 @@
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
-      try {
-        video.currentTime = LOOP_START;
-      } catch (_) {
-        return;
-      }
+      try { video.currentTime = LOOP_START; } catch (_) {}
       playVideo(video);
       if (typeof api.onLoop === 'function') {
-        try {
-          api.onLoop(currentClip);
-        } catch (_) {
-          /* analytics or a story hook must never break the loop */
-        }
+        try { api.onLoop(currentClip); } catch (_) {}
       }
     });
   }
@@ -358,10 +291,10 @@
     return api;
   }
 
-  // Entry warm-up: the first frame is buffered in the visible slot itself,
-  // before the visitor swipes up. Nothing is shown yet, so replacing src is
-  // safe. The warmed file is the one the session will stream: 720p on phones
-  // and tablets, 1080p on desktops.
+  // Entry warm-up: the first frame is buffered in #playerCurrent itself, before
+  // the visitor swipes up. Nothing is shown yet, so replacing src is safe.
+  // v136: the warmed file is the same one the session will stream — the 720p
+  // twin on phones, the 1080p studio file on desktops.
   function warm(clip) {
     if (destroyed || !clip) return false;
     init();
@@ -373,33 +306,25 @@
     if (pending) return false;
     currentSrc = src;
     nextSrc = '';
-    // The warmed frame is not on screen yet. Dropping the class here means the
-    // ready handler can always reveal it later: if the entry gesture lands
-    // before the first byte, the frame still fades in from opacity 0 instead of
-    // sitting invisible behind an already-current class.
-    current.classList.remove('is-current', 'is-outgoing');
     prepare(current, src);
     return true;
   }
 
   function show(clip, following, opts) {
-    if (destroyed || !clip) return Promise.resolve(false);
+    if (destroyed || !clip) return false;
     init();
-    if (!current || !next) return Promise.resolve(false);
-    if (showWaiters.length) settleShow(false);
-    var options = opts || {};
-    var fadeMs = Number(options.fadeMs);
-    if (options.fromMist) fadeMs = MIST_FADE_MS;
+    if (!current || !next) return false;
+    var fadeMs = opts && Number(opts.fadeMs);
     if (!isFinite(fadeMs) || fadeMs <= 0) fadeMs = FADE_MS;
     var src = sourceFor(clip);
-    if (!src) return Promise.resolve(false);
+    if (!src) return false;
     nextClip = following && following !== clip ? following : null;
     currentClip = clip;
     currentShowPending = false;
 
     // Already buffering or playing in the visible slot.
     if (currentSrc === src && current.getAttribute('src') === src) {
-      currentFadeMs = fadeMs;
+      currentFadeMs = (opts && opts.fadeMs) || FADE_MS;
       currentShowPending = true;
       if (pending && pending !== current) {
         pending = null;
@@ -411,13 +336,8 @@
         handOver(current, next, fadeMs);
         playVideo(current);
         scheduleWarmFollowing();
-        settleShow(true);
-        return Promise.resolve(true);
       }
-      // The slot is loading but not decodable yet. It must stay hidden until
-      // loadeddata promotes it, otherwise a black frame could be revealed.
-      current.classList.remove('is-current');
-      return waitForShow(4000);
+      return true;
     }
 
     // The hidden slot already holds this frame: promote it, no second load().
@@ -434,13 +354,12 @@
       handOver(current, outgoing, fadeMs);
       playVideo(current);
       scheduleWarmFollowing();
-      settleShow(true);
-      return Promise.resolve(true);
+      return true;
     }
 
     // Cold frame: buffer it off screen while the outgoing one keeps playing.
     var slot = next;
-    if (!slot || slot === current) return Promise.resolve(false);
+    if (!slot || slot === current) return false;
     pending = slot;
     pendingSrc = src;
     pendingFadeMs = fadeMs;
@@ -458,61 +377,24 @@
         prepare(slot, src);
         if (slot.readyState >= 2) promotePending();
       }, Math.max(HANDOFF_MS, activeFadeMs + 60));
-      return waitForShow(6000);
+      return true;
     }
     prepare(slot, src);
     if (slot.readyState >= 2) promotePending();
-    if (fadeMs >= MIST_FADE_MS) {
-      // The exit from the mist never uncovers a half-decoded frame: the new
-      // frame is checked at 450 and 900 ms, and promotePending() itself still
-      // requires readyState >= 2.
-      [1, 2].forEach(function (step) {
-        window.setTimeout(function () {
-          if (step > MIST_READY_STEPS) return;
-          if (!destroyed && pending === slot) promotePending();
-        }, MIST_READY_MS * step);
-      });
-    }
-    return waitForShow(6000);
+    return true;
   }
 
   function setRate(value) {
     var wanted = Number(value);
     if (!isFinite(wanted) || wanted <= 0) return;
     rate = wanted;
-    if (current) current.playbackRate = desiredRate();
-    if (next) next.playbackRate = desiredRate();
-  }
-
-  // app.js holds a frame at 45 % and rests it at 82 %; these wrappers keep the
-  // same two intents on top of the single production rate.
-  function setHold(on) {
-    held = Boolean(on);
-    if (current) current.playbackRate = desiredRate();
-    if (next) next.playbackRate = desiredRate();
-  }
-
-  function setIdle(on) {
-    idle = Boolean(on);
-    if (current) current.playbackRate = desiredRate();
-    if (next) next.playbackRate = desiredRate();
+    if (current) current.playbackRate = rate;
+    if (next) next.playbackRate = rate;
   }
 
   function pause() {
-    if (current) {
-      try {
-        current.pause();
-      } catch (_) {
-        /* already paused */
-      }
-    }
-    if (next) {
-      try {
-        next.pause();
-      } catch (_) {
-        /* already paused */
-      }
-    }
+    if (current) { try { current.pause(); } catch (_) {} }
+    if (next) { try { next.pause(); } catch (_) {} }
   }
 
   function resume() {
@@ -542,8 +424,9 @@
     }
     return {
       mobile: mobile,
+      constrained: isCellularOrConstrained(),
       level: levelOf(currentSrc),
-      rate: desiredRate(),
+      rate: rate,
       clip: (currentClip && currentClip.id) || null,
       warmed: (nextClip && nextClip.id) || null,
       pending: pending ? pendingSrc.slice(-34) : '',
@@ -558,12 +441,11 @@
     window.clearTimeout(handoffTimer);
     window.clearTimeout(coldTimer);
     pause();
-    settleShow(false);
-    // No removeAttribute('src') and no load() here: even a teardown must never
-    // reset a slot over an active download.
     [current, next].forEach(function (video) {
       if (!video) return;
       video.classList.remove('is-current', 'is-outgoing');
+      try { video.removeAttribute('src'); } catch (_) {}
+      try { video.load(); } catch (_) {}
     });
     currentSrc = '';
     nextSrc = '';
