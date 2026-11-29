@@ -1,21 +1,21 @@
-﻿/*
+/*
  * Yoursanctuary — PWA shell cache.
  *
  * network-first for the shell, cache-first for fonts and icons, and a hard
  * bypass for the Timeweb S3 video/audio host. Range responses (HTTP 206) are
  * never written to the cache: a partially cached frame would break the loop.
  */
-const CACHE = 'sanctuary-shell-v7';
+const CACHE = 'sanctuary-shell-v8';
 
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=7',
-  './player.js?v=7',
-  './mist.js?v=7',
-  './audio.js?v=7',
-  './app.js?v=7',
-  './videos-data.js?v=7',
+  './style.css?v=8',
+  './player.js?v=8',
+  './mist.js?v=8',
+  './audio.js?v=8',
+  './app.js?v=8',
+  './videos-data.js?v=8',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

@@ -1173,6 +1173,10 @@
     dom.stage.style.opacity = '0';
     pos = 0;
     const firstFrame = renderFrame();
+    // The first bed is already on its way. Once it has landed, decode the other
+    // five in the background (one at a time, 1.2 s after the entry), so every
+    // later swipe starts its sound from memory with no network wait at all.
+    if (audio && typeof audio.warmAll === 'function') audio.warmAll();
     const reveal = () => {
       if (!entered) return;
       dom.stage.style.opacity = '1';

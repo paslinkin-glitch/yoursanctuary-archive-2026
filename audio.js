@@ -1,22 +1,24 @@
 /**
- * Yoursanctuary — the music tissue, v7.
+ * Yoursanctuary — the music tissue, v8.
  *
  * Pure Web Audio API: one AudioContext, one decoded-buffer cache and one
  * GainNode voice at a time. No <audio> tags, no createMediaElementSource, no
- * oscillators, no background preloading of the next MP3.
+ * oscillators, no streaming: the six 20-second beds are decoded once and then
+ * live in memory, so a swipe starts its sound with no network wait at all.
  *
- * Six clean 20-second beds, built in the cloud into `audio-v2/`: sea (water),
- * forest (fog, rain) and warm muted piano (road, space, city, fire, people).
- * The old `audio/` prefix stays online untouched, and only ever serves as a
- * quiet fallback if a v2 object is unreachable.
+ * Six clean beds, built in the cloud into `audio-v2/`: sea (water), forest
+ * (fog, rain) and warm muted piano (road, space, city, fire, people). The old
+ * `audio/` prefix stays online untouched, and only ever serves as a quiet
+ * fallback if a v2 object is unreachable.
  *
  * The bus runs through a 150 Hz highpass (Q 0.75) and a gentle compressor
  * (threshold -14 dB, ratio 4) before the destination, so a phone speaker never
  * hums or booms and a fast swipe never clips. MUSIC_GAIN is 0.28.
  *
- * startVoice() waits for the new bed to be downloaded and decoded *before* it
- * fades the previous one: rapid swipes crossfade bed to bed, never into silence.
- * iOS Safari is unlocked synchronously from the caller's gesture.
+ * warmAll() decodes the remaining beds in the background 1.2 s after the entry,
+ * one at a time, so the next swipe starts from memory with a 180 ms attack while
+ * the old voice leaves over 350 ms. Both ramps begin on the same tick as the
+ * frame change. iOS Safari is unlocked synchronously from the caller's gesture.
  */
 (() => {
   'use strict';
@@ -24,12 +26,20 @@
   const MUSIC_GAIN = 0.28;
   const HOLD_LEVEL = 0.45;
   const STORY_START_LEVEL = 0.45;
-  const CROSSFADE_OUT = 0.8;
-  const CROSSFADE_IN = 0.9;
+  // 180 ms is the instant start of the new bed; 350 ms is the soft exit of the
+  // old one, both triggered on the same tick as the picture.
+  const CROSSFADE_OUT = 0.35;
+  const CROSSFADE_IN = 0.18;
   const RAMP = 0.3;
   const MAX_BUFFERS = 10;
-  const SAME_CATEGORY_LIMIT = 5;
+  // Two frames per bed at most: a third frame of the same world must change the
+  // sound, otherwise a swipe reads as "the audio did not switch".
+  const SAME_CATEGORY_LIMIT = 2;
   const ANTI_REPEAT = 16;
+  // Six light MP3s (~2.9 MB in total), fetched one at a time, in exchange for a
+  // 0 ms start on every later swipe.
+  const WARM_DELAY_MS = 1200;
+  const WARM_GAP_MS = 260;
   const FINALE_FACTORS = [0.82, 0.65, 0.48];
   // `https://twcstorage.ru` (apex) has no A/AAAA record: the only public host
   // that resolves is the S3 endpoint, with the bucket in the path. The beds
@@ -157,8 +167,11 @@
   let unlocked = false;
   let playToken = 0;
   const bufferCache = new Map();
+  const pendingLoads = new Map();
   const recentIds = [];
   const failedIds = new Set();
+  let warmTimer = 0;
+  let warmStarted = false;
 
   function createContext() {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -273,28 +286,76 @@
     const cached = touchCache(track.id);
     if (cached) return cached;
     if (failedIds.has(track.id)) return null;
-    try {
-      let bytes = null;
+    // A swipe that lands on a bed the warmer is already fetching joins that
+    // request instead of starting a second download of the same MP3.
+    const pending = pendingLoads.get(track.id);
+    if (pending) return pending;
+
+    const request = (async () => {
       try {
-        bytes = await fetchAudio(track.url);
+        let bytes = null;
+        try {
+          bytes = await fetchAudio(track.url);
+        } catch (_) {
+          // The cloud build writes audio-v2/. If that object is ever
+          // unreachable, the untouched legacy bed of the same world keeps the
+          // frame from falling silent instead of leaving a hole in the sound.
+          if (!track.legacy) throw _;
+          bytes = await fetchAudio(track.legacy);
+        }
+        const buffer = await ctx.decodeAudioData(bytes);
+        bufferCache.set(track.id, buffer);
+        while (bufferCache.size > MAX_BUFFERS) {
+          const oldest = bufferCache.keys().next().value;
+          bufferCache.delete(oldest);
+        }
+        return buffer;
       } catch (_) {
-        // The cloud build writes audio-v2/. If that object is ever unreachable,
-        // the untouched legacy bed of the same world keeps the frame from
-        // falling silent instead of leaving a hole in the sound.
-        if (!track.legacy) throw _;
-        bytes = await fetchAudio(track.legacy);
+        failedIds.add(track.id);
+        return null;
+      } finally {
+        pendingLoads.delete(track.id);
       }
-      const buffer = await ctx.decodeAudioData(bytes);
-      bufferCache.set(track.id, buffer);
-      while (bufferCache.size > MAX_BUFFERS) {
-        const oldest = bufferCache.keys().next().value;
-        bufferCache.delete(oldest);
-      }
-      return buffer;
-    } catch (_) {
-      failedIds.add(track.id);
-      return null;
+    })();
+
+    pendingLoads.set(track.id, request);
+    return request;
+  }
+
+  // Six light beds fit in memory many times over, so the whole soundscape is
+  // decoded once instead of per swipe. Save-data and 2G keep the network quiet:
+  // the current bed still streams on demand, the other five stay cold.
+  function shouldWarm() {
+    const connection =
+      navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!connection) return true;
+    if (connection.saveData) return false;
+    const type = String(connection.effectiveType || '');
+    return type !== 'slow-2g' && type !== '2g';
+  }
+
+  async function warmRemaining() {
+    for (const track of LIVE_AUDIO_TRACKS) {
+      if (!ctx) return;
+      if (bufferCache.has(track.id) || failedIds.has(track.id)) continue;
+      await loadBuffer(track);
+      if (!ctx) return;
+      // One bed at a time, with a breath between them: warming must never
+      // compete with the frame that is playing or with a swipe in progress.
+      await new Promise((resolve) => setTimeout(resolve, WARM_GAP_MS));
     }
+  }
+
+  function warmAll() {
+    if (warmStarted) return;
+    if (!ensureContext()) return;
+    if (!shouldWarm()) return;
+    warmStarted = true;
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(() => {
+      warmTimer = 0;
+      warmRemaining().catch(() => {});
+    }, WARM_DELAY_MS);
   }
 
   function liveTrackIdFor(trackId) {
@@ -424,9 +485,10 @@
     if (!buffer || !ctx) return;
 
     // 2. Only now, with the new buffer decoded and ready to start, the previous
-    // voice fades out over 0.8 s and is stopped for good after its fade. The two
-    // beds cross at constant level, so picture, sound and text still land on the
-    // same frame — and two beds can never sound forever under one frame.
+    // voice fades out over 350 ms and is stopped for good after its fade. The two
+    // beds cross on the same tick as the picture, so a swipe can never show a new
+    // frame over the old sound — and two beds can never sound forever under one
+    // frame.
     const previous = voice;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -471,8 +533,8 @@
     const total = Number(meta.total);
     finaleFactor = factorFor(Number.isFinite(index) ? index : 0, Number.isFinite(total) ? total : 30);
 
-    // One category keeps one track for at most five frames: after that, or on
-    // any category change, the voice is replaced with a soft crossfade.
+    // One category keeps one track for at most two frames: after that, or on
+    // any category change, the voice is replaced with a fast crossfade.
     if (voice && currentCategory === track.category && framesOnTrack < SAME_CATEGORY_LIMIT) {
       framesOnTrack += 1;
       applyGain(0.2);
@@ -521,6 +583,7 @@
     setHold,
     setStoryReveal,
     stop,
+    warmAll,
     liveTrackIdFor,
     get unlocked() {
       return unlocked;
