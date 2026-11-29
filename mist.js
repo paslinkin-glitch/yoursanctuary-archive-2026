@@ -11,9 +11,9 @@
   'use strict';
 
   const LAYER_SPECS = [
-    { count: 22, period: 19, drift: 12, alpha: 0.26, tint: [210, 218, 213], seed: 0x1a2b3c },
-    { count: 24, period: 25, drift: 20, alpha: 0.23, tint: [148, 162, 154], seed: 0x4d5e6f },
-    { count: 20, period: 33, drift: 28, alpha: 0.14, tint: [210, 218, 213], seed: 0x7a8b9c },
+    { count: 18, period: 19, drift: 12, alpha: 0.16, tint: [210, 218, 213], seed: 0x1a2b3c },
+    { count: 20, period: 25, drift: 20, alpha: 0.14, tint: [148, 162, 154], seed: 0x4d5e6f },
+    { count: 16, period: 33, drift: 28, alpha: 0.09, tint: [210, 218, 213], seed: 0x7a8b9c },
   ];
   const CLEAR_TARGET = 65;
   const HOLD_STEP_MS = 180;
@@ -401,6 +401,7 @@
     drawing = false;
     endHold();
     hideHint();
+    canvas.classList.remove('is-visible');
     canvas.classList.add('is-melting');
     setTimeout(() => {
       if (rafId) cancelAnimationFrame(rafId);
@@ -427,6 +428,7 @@
     detachListeners();
     if (canvas) {
       canvas.hidden = true;
+      canvas.classList.remove('is-visible');
       canvas.classList.remove('is-melting');
     }
     if (stage) stage.classList.remove('is-story-active');
@@ -448,6 +450,14 @@
     resize();
     canvas.hidden = false;
     canvas.classList.remove('is-melting');
+    canvas.classList.remove('is-visible');
+    // Commit one layout at opacity 0 before the class lands, so the browser
+    // actually animates the 1200 ms fade instead of snapping the canvas on.
+    void canvas.offsetWidth;
+    requestAnimationFrame(() => {
+      if (!active) return;
+      canvas.classList.add('is-visible');
+    });
     if (stage) stage.classList.add('is-story-active');
     if (hintEl) {
       hintEl.hidden = true;
@@ -466,6 +476,7 @@
     if (!canvas) return;
     ctx = canvas.getContext('2d', { alpha: true });
     canvas.hidden = true;
+    canvas.classList.remove('is-visible');
   }
 
   window.SanctuaryMist = {

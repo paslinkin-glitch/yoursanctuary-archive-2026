@@ -1,5 +1,5 @@
 /**
- * Yoursanctuary вЂ” the quiet director.
+ * Yoursanctuary — the quiet director.
  *
  * app.js owns the session, never a <video> element: it chooses the next scene
  * and hands it to window.SanctuaryPlayer. A full catalog runs as 30 unique
@@ -45,7 +45,7 @@
   const STAGE_WEIGHTS = [5, 4, 3, 3];
   const SESSION_LOCK_MS = 2 * 60 * 60 * 1000;
   const LAST_FRAME_FINALE_MS = 9000;
-  const MIST_DELAY_MS = 900;
+  const MIST_DELAY_MS = 1300;
   const CLEAN_FRAME_MS = 1800;
   const WHISPER_DELAY_MS = 700;
   const WHISPER_VISIBLE_MS = 5600;
@@ -54,7 +54,7 @@
 
   const I18N = {
     en: {
-      title: "Yoursanctuary вЂ” Slow down when your thoughts won't stop",
+      title: "Yoursanctuary — Slow down when your thoughts won't stop",
       entryKicker: 'A quiet space',
       entryTitle: "Slow down when your thoughts won't stop",
       entrySub:
@@ -100,50 +100,50 @@
       cardLine: 'A passage through the quiet',
     },
     ru: {
-      title: 'Yoursanctuary вЂ” Р—Р°РјРµРґР»РёСЃСЊ, РєРѕРіРґР° РјС‹СЃР»Рё РЅРµ РѕСЃС‚Р°РЅР°РІР»РёРІР°СЋС‚СЃСЏ',
-      entryKicker: 'РўРёС…РѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ',
-      entryTitle: 'Р—Р°РјРµРґР»РёСЃСЊ, РєРѕРіРґР° РјС‹СЃР»Рё РЅРµ РѕСЃС‚Р°РЅР°РІР»РёРІР°СЋС‚СЃСЏ',
+      title: 'Yoursanctuary — Замедлись, когда мысли не останавливаются',
+      entryKicker: 'Тихое пространство',
+      entryTitle: 'Замедлись, когда мысли не останавливаются',
       entrySub:
-        'Р—Р°РєСЂС‹С‚РѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ, РіРґРµ РјРѕР¶РЅРѕ Р·Р°РјРµРґР»РёС‚СЊСЃСЏ Рё РїРѕРІС‹СЃРёС‚СЊ СЃРІРѕСЋ РѕСЃРѕР·РЅР°РЅРЅРѕСЃС‚СЊ. РџСЂРѕСЃС‚Рѕ СЃРјРѕС‚СЂРё.',
-      enter: 'Р’РѕР№С‚Рё',
-      install: 'РЈСЃС‚Р°РЅРѕРІРёС‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ',
+        'Закрытое пространство, где можно замедлиться и повысить свою осознанность. Просто смотри.',
+      enter: 'Войти',
+      install: 'Установить приложение',
       barrier:
-        'Р‘РµСЃРїР»Р°С‚РЅРѕ Рё Р±РµР· СЂРµРіРёСЃС‚СЂР°С†РёРё. РќРёРєР°РєРёС… Р°РєРєР°СѓРЅС‚РѕРІ, РїСЂРѕС„РёР»РµР№ Рё РЅР°РєСЂСѓС‡РµРЅРЅС‹С… СЃС‡С‘С‚С‡РёРєРѕРІ.',
-      presence: 'С‚РёС…РёС… РїСЂРёСЃСѓС‚СЃС‚РІРёР№',
-      presenceOne: 'С‚РёС…РѕРµ РїСЂРёСЃСѓС‚СЃС‚РІРёРµ',
-      giftNote: 'РўРµР±Рµ РїРµСЂРµРґР°Р»Рё 3 РјРёРЅСѓС‚С‹ С‚РёС€РёРЅС‹',
-      mistHint: 'РџСЂРѕРІРµРґРёС‚Рµ СЂСѓРєРѕР№ СЃРєРІРѕР·СЊ С‚СѓРјР°РЅ',
-      whisperKicker: 'РџРµСЂРІС‹Р№ РєСЂСѓРі',
-      whisper: 'РџРµСЂРІС‹Р№ РєСЂСѓРі Р·Р°РІРµСЂС€С‘РЅ. РўРµРїРµСЂСЊ СЃРѕРЅ РѕРїСѓСЃРєР°РµС‚СЃСЏ РіР»СѓР±Р¶Рµ.',
+        'Бесплатно и без регистрации. Никаких аккаунтов, профилей и накрученных счётчиков.',
+      presence: 'тихих присутствий',
+      presenceOne: 'тихое присутствие',
+      giftNote: 'Тебе передали 3 минуты тишины',
+      mistHint: 'Проведите рукой сквозь туман',
+      whisperKicker: 'Первый круг',
+      whisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       reflections: {
         held: [
-          'РўС‹ Р·Р°РґРµСЂР¶Р°Р»СЃСЏ РґРѕСЃС‚Р°С‚РѕС‡РЅРѕ, С‡С‚РѕР±С‹ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ С‚РµР±СЏ Р·Р°РјРµС‚РёР»Рѕ.',
-          'РўС‹ РїРѕР·РІРѕР»РёР» С‚РёС€РёРЅРµ РїРѕРґРµСЂР¶Р°С‚СЊ С‚РµР±СЏ С‡СѓС‚СЊ РґРѕР»СЊС€Рµ.',
+          'Ты задержался достаточно, чтобы пространство тебя заметило.',
+          'Ты позволил тишине подержать тебя чуть дольше.',
         ],
         quick: [
-          'РўС‹ С‚РѕСЂРѕРїРёР»СЃСЏ, РЅРѕ С‚РёС€РёРЅР° РІСЃС‘ СЂР°РІРЅРѕ С‚РµР±СЏ РЅР°С€Р»Р°.',
-          'РўС‹ СЃРїРµС€РёР», Р° РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ РІСЃС‘ СЂР°РІРЅРѕ Р·Р°РјРµРґР»РёР»Рѕ С‚РµР±СЏ.',
+          'Ты торопился, но тишина всё равно тебя нашла.',
+          'Ты спешил, а пространство всё равно замедлило тебя.',
         ],
         even: [
-          'РўС‹ РїСЂРѕС€С‘Р» РІРµСЃСЊ РїСѓС‚СЊ, РЅРµ С‚РѕСЂРѕРїСЏСЃСЊ.',
-          'РўС‹ РґРµСЂР¶Р°Р» СЂРѕРІРЅРѕРµ РґС‹С…Р°РЅРёРµ РѕС‚ РїРµСЂРІРѕРіРѕ РєР°РґСЂР° РґРѕ РїРѕСЃР»РµРґРЅРµРіРѕ.',
+          'Ты прошёл весь путь, не торопясь.',
+          'Ты держал ровное дыхание от первого кадра до последнего.',
         ],
       },
-      doorNote: 'Р”РІРµСЂСЊ РѕСЃС‚Р°РЅРµС‚СЃСЏ Р·Р°РєСЂС‹С‚РѕР№ РґРІР° С‡Р°СЃР°. РџСЂРѕСЃС‚СЂР°РЅСЃС‚РІСѓ РЅСѓР¶РЅР° РЅРѕС‡СЊ.',
-      doorOpen: 'Р”РІРµСЂСЊ РѕС‚РєСЂС‹С‚Р°.',
-      reopen: 'Р’РѕР№С‚Рё СЃРЅРѕРІР°',
-      archiveNote: 'РћС‚РїРµС‡Р°С‚РѕРє СЌС‚РѕРіРѕ РїСЂРѕС…РѕРґР°, РїСЂРѕРЅСѓРјРµСЂРѕРІР°РЅРЅС‹Р№ РІ Р°СЂС…РёРІРµ.',
-      gift: 'РџРѕРґР°СЂРёС‚СЊ С‚РёС€РёРЅСѓ',
-      installFinale: 'РЈСЃС‚Р°РЅРѕРІРёС‚СЊ РїСЂРёР»РѕР¶РµРЅРёРµ',
-      save: 'РЎРѕС…СЂР°РЅРёС‚СЊ РєР°СЂС‚РёРЅРєСѓ',
-      close: 'Р—Р°РєСЂС‹С‚СЊ',
-      archiveAlt: 'РўРІРѕСЏ РЅСѓРјРµСЂРѕРІР°РЅРЅР°СЏ РєР°СЂС‚РѕС‡РєР° РёР· Р°СЂС…РёРІР°',
-      saveName: 'yoursanctuary-РєР°СЂС‚РѕС‡РєР°',
-      installedTitle: 'РўРІРѕС‘ Р»РёС‡РЅРѕРµ РїСЂРѕСЃС‚СЂР°РЅСЃС‚РІРѕ СѓСЃС‚Р°РЅРѕРІР»РµРЅРѕ',
-      installedSub: 'РћС‚РєСЂРѕР№С‚Рµ РїСЂРёР»РѕР¶РµРЅРёРµ, С‡С‚РѕР±С‹ СЃРјРѕС‚СЂРµС‚СЊ РІРѕ РІРµСЃСЊ СЌРєСЂР°РЅ',
-      shareText: 'РўСЂРё РјРёРЅСѓС‚С‹ С‚РёС€РёРЅС‹ вЂ” РѕС‚ Yoursanctuary.',
-      copied: 'РЎСЃС‹Р»РєР°-РїРѕРґР°СЂРѕРє СЃРєРѕРїРёСЂРѕРІР°РЅР°.',
-      cardLine: 'РџСЂРѕС…РѕРґ СЃРєРІРѕР·СЊ С‚РёС€РёРЅСѓ',
+      doorNote: 'Дверь останется закрытой два часа. Пространству нужна ночь.',
+      doorOpen: 'Дверь открыта.',
+      reopen: 'Войти снова',
+      archiveNote: 'Отпечаток этого прохода, пронумерованный в архиве.',
+      gift: 'Подарить тишину',
+      installFinale: 'Установить приложение',
+      save: 'Сохранить картинку',
+      close: 'Закрыть',
+      archiveAlt: 'Твоя нумерованная карточка из архива',
+      saveName: 'yoursanctuary-card',
+      installedTitle: 'Твоё личное пространство установлено',
+      installedSub: 'Откройте приложение, чтобы смотреть во весь экран',
+      shareText: 'Три минуты тишины — от Yoursanctuary.',
+      copied: 'Ссылка-подарок скопирована.',
+      cardLine: 'Проход сквозь тишину',
     },
   };
 
@@ -334,7 +334,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* session path вЂ” two circles of fifteen, or one passage of ten        */
+  /* session path — two circles of fifteen, or one passage of ten        */
   /* ------------------------------------------------------------------ */
 
   function buildPath(clips) {
@@ -493,7 +493,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* entry canvas вЂ” five quiet landscapes, never the same one twice      */
+  /* entry canvas — five quiet landscapes, never the same one twice      */
   /* ------------------------------------------------------------------ */
 
   function mulberry32(seed) {
@@ -1387,7 +1387,7 @@
     context.fillStyle = 'rgba(214,199,178,0.8)';
     context.font = '300 13px "JetBrains Mono", monospace';
     context.textAlign = 'left';
-    context.fillText(`в„– ${number}`, 38, height - 44);
+    context.fillText(`№ ${number}`, 38, height - 44);
 
     const date = new Date();
     const stamp = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(
@@ -1470,7 +1470,7 @@
     dom.reflection.textContent = reflectionText();
     dom.doorNote.textContent = t('doorNote');
     dom.artNote.textContent = t('archiveNote');
-    dom.artNumber.textContent = `в„– ${archiveNumber}`;
+    dom.artNumber.textContent = `№ ${archiveNumber}`;
     dom.gift.textContent = t('gift');
     dom.finaleInstall.textContent = t('installFinale');
     dom.finaleInstall.hidden = !deferredPrompt || standalone;
@@ -1594,26 +1594,45 @@
     dom.finaleInstall.addEventListener('click', () => promptInstall());
     dom.reopen.addEventListener('click', restartFromFinale);
 
-    const swipes = [];
     let secretStart = null;
-    dom.finaleTime.addEventListener('pointerdown', (event) => {
-      secretStart = { x: event.clientX, y: event.clientY, at: performance.now() };
-    });
-    dom.finaleTime.addEventListener('pointerup', (event) => {
+    function cancelSecretSwipe() {
+      secretStart = null;
+      window.removeEventListener('pointerup', finishSecretSwipe);
+      window.removeEventListener('pointercancel', cancelSecretSwipe);
+    }
+    function finishSecretSwipe(event) {
+      window.removeEventListener('pointerup', finishSecretSwipe);
+      window.removeEventListener('pointercancel', cancelSecretSwipe);
       if (!secretStart) return;
       const dx = event.clientX - secretStart.x;
       const dy = event.clientY - secretStart.y;
       secretStart = null;
-      if (dy > 46 && Math.abs(dy) > Math.abs(dx) * 1.3) {
-        const now = performance.now();
-        swipes.push(now);
-        while (swipes.length && now - swipes[0] > 2600) swipes.shift();
-        if (swipes.length >= 3) {
-          swipes.length = 0;
-          secretUnlock();
-        }
+      // One confident rightward swipe opens the door; the vertical scroll of
+      // the finale stays untouched, and no pointer capture retargets the tap.
+      if (dx > 64 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        secretUnlock();
       }
+    }
+    dom.finaleTime.addEventListener('pointerdown', (event) => {
+      window.removeEventListener('pointerup', finishSecretSwipe);
+      window.removeEventListener('pointercancel', cancelSecretSwipe);
+      secretStart = { x: event.clientX, y: event.clientY };
+      window.addEventListener('pointerup', finishSecretSwipe, { once: true });
+      window.addEventListener('pointercancel', cancelSecretSwipe, { once: true });
     });
+
+    let lastTimerTapAt = 0;
+    const handleTimerTap = () => {
+      const now = performance.now();
+      if (now - lastTimerTapAt < 420) {
+        lastTimerTapAt = 0;
+        secretUnlock();
+        return;
+      }
+      lastTimerTapAt = now;
+    };
+    dom.countdown.addEventListener('click', handleTimerTap);
+    dom.countdown.addEventListener('dblclick', secretUnlock);
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && audio) audio.stop(0.3);
