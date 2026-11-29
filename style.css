@@ -145,13 +145,14 @@ a:focus-visible {
   justify-content: space-between;
   width: 100%;
   height: 100dvh;
-  padding: calc(env(safe-area-inset-top, 0px) + clamp(14px, 2.8dvh, 26px))
-    clamp(20px, 6vw, 34px)
-    calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3dvh, 30px));
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(1.25rem, 4.2dvh, 2.5rem))
+    clamp(1.5rem, 7vw, 3rem)
+    calc(env(safe-area-inset-bottom, 0px) + clamp(1.25rem, 4.4dvh, 2.6rem));
   overflow: hidden;
   background: var(--void);
   /* The entry is a gate, not a page: no pull-to-refresh, no rubber-band, no
-     swipe. The install / enter button is the only way in. */
+     swipe. The install / enter button is the way in; the quiet browser link is
+     the second, for a phone that has no install prompt. */
   touch-action: none;
   overscroll-behavior: none;
   transition: opacity 900ms var(--organic), transform 900ms var(--organic);
@@ -159,7 +160,7 @@ a:focus-visible {
 
 .entry.is-open {
   opacity: 0;
-  transform: translateY(-18px);
+  transform: translateY(-1.1rem);
   pointer-events: none;
 }
 
@@ -194,24 +195,26 @@ a:focus-visible {
 }
 
 .entry-topbar {
+  width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 1rem;
   flex: 0 0 auto;
 }
 
 .lang-switch {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  flex: 0 0 auto;
+  gap: 0.45rem;
   pointer-events: auto;
 }
 
 .lang-switch-btn {
-  padding: 2px 1px;
+  padding: 0;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: clamp(0.52rem, 2.2vw, 0.6rem);
   font-weight: 300;
   letter-spacing: 0.22em;
   color: rgba(245, 245, 240, 0.34);
@@ -225,26 +228,30 @@ a:focus-visible {
 
 .lang-switch-sep {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: clamp(0.46rem, 1.9vw, 0.54rem);
   color: rgba(245, 245, 240, 0.18);
 }
 
+/* The presence mark is always pinned to the right edge, even when the Russian
+   label wraps: flex-end plus a wrapping line box keeps it off the centre. */
 .quiet-presence {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  margin-left: auto;
+  flex: 1 1 auto;
+  margin: 0 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.3em 0.45em;
   text-align: right;
+  white-space: normal;
+  line-height: 1.35;
   min-width: 0;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: clamp(0.5rem, 2vw, 0.56rem);
   font-weight: 300;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: rgba(245, 245, 240, 0.36);
-  white-space: nowrap;
 }
 
 #presence-count {
@@ -253,16 +260,20 @@ a:focus-visible {
 }
 
 .entry-copy {
-  width: min(86vw, 390px);
+  width: min(88vw, 26rem);
   margin: 0 auto;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(0.5rem, 2dvh, 1.25rem) 0;
   text-align: center;
-  flex: 0 1 auto;
 }
 
 .entry-kicker {
-  margin: 0 0 clamp(18px, 3.4dvh, 30px);
+  margin: 0 0 clamp(1.6rem, 5dvh, 3rem);
   font-family: var(--mono);
-  font-size: clamp(9px, 2.3vw, 10px);
+  font-size: clamp(0.56rem, 2.3vw, 0.65rem);
   font-weight: 300;
   letter-spacing: 0.36em;
   text-transform: uppercase;
@@ -272,34 +283,34 @@ a:focus-visible {
 
 .entry-title {
   margin: 0 auto;
-  max-width: 15ch;
+  max-width: 14ch;
   font-family: var(--serif);
-  font-size: clamp(1.85rem, 7.6vw, 2.85rem);
+  font-size: clamp(1.85rem, 7.4vw, 2.85rem);
   font-weight: 300;
-  line-height: 1.16;
+  line-height: 1.22;
   letter-spacing: 0.01em;
   color: var(--silk);
   text-wrap: balance;
-  text-shadow: 0 2px 28px rgba(7, 7, 9, 0.85);
+  text-shadow: 0 0.12em 1.6em rgba(7, 7, 9, 0.85);
 }
 
 .entry-sub {
-  margin: clamp(16px, 3dvh, 26px) auto 0;
-  max-width: 32ch;
+  margin: clamp(1.5rem, 4.8dvh, 2.6rem) auto 0;
+  max-width: 30ch;
   font-family: var(--sans);
-  font-size: clamp(13px, 3.5vw, 15px);
+  font-size: clamp(0.8rem, 3.4vw, 0.92rem);
   font-weight: 300;
-  line-height: 1.68;
+  line-height: 1.85;
   letter-spacing: 0.008em;
-  color: rgba(245, 245, 240, 0.68);
+  color: rgba(245, 245, 240, 0.56);
   text-wrap: pretty;
-  text-shadow: 0 1px 16px rgba(7, 7, 9, 0.8);
+  text-shadow: 0 0.08em 1em rgba(7, 7, 9, 0.8);
 }
 
 .entry-gift {
-  margin: 20px auto 0;
+  margin: clamp(1rem, 3dvh, 1.5rem) auto 0;
   font-family: var(--serif);
-  font-size: 16px;
+  font-size: clamp(0.9rem, 3.6vw, 1.05rem);
   font-style: italic;
   font-weight: 300;
   line-height: 1.5;
@@ -312,23 +323,25 @@ a:focus-visible {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  margin: clamp(1rem, 3.2dvh, 2rem) 0;
+  gap: clamp(0.85rem, 2.4dvh, 1.4rem);
 }
 
 .entry-btn {
-  min-width: min(76vw, 260px);
-  padding: 15px 32px;
+  min-width: min(78vw, 17rem);
+  padding: clamp(0.9rem, 2.2dvh, 1.1rem) clamp(1.8rem, 6vw, 2.4rem);
   border: 1px solid var(--hairline-strong);
-  border-radius: 999px;
+  border-radius: 3rem;
   background: rgba(7, 7, 9, 0.18);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(0.5rem);
+  -webkit-backdrop-filter: blur(0.5rem);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: clamp(0.6rem, 2.5vw, 0.68rem);
   font-weight: 300;
   letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--silk);
-  box-shadow: 0 0 40px rgba(214, 199, 178, 0.06);
+  box-shadow: 0 0 2.5rem rgba(214, 199, 178, 0.06);
   transition: border-color 600ms var(--organic), box-shadow 600ms var(--organic), background 600ms var(--organic);
 }
 
@@ -336,36 +349,82 @@ a:focus-visible {
 .entry-btn:focus-visible {
   border-color: rgba(214, 199, 178, 0.72);
   background: rgba(214, 199, 178, 0.05);
-  box-shadow: 0 0 52px rgba(214, 199, 178, 0.12);
+  box-shadow: 0 0 3.25rem rgba(214, 199, 178, 0.12);
 }
 
-/* The button is the only door in both the browser and the installed app. */
+/* The button opens the install prompt in a browser and the space in the
+   installed app. This quiet line is the calm fallback for iOS Safari, where no
+   install prompt exists at all. */
+.entry-install-guide {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--sans);
+  font-size: clamp(0.72rem, 3vw, 0.82rem);
+  font-weight: 300;
+  line-height: 1.75;
+  letter-spacing: 0.008em;
+  text-align: center;
+  color: rgba(245, 245, 240, 0.52);
+  opacity: 0;
+  transform: translateY(-0.35rem);
+  transition: opacity 700ms var(--organic), transform 700ms var(--organic);
+  pointer-events: none;
+}
+
+.entry-install-guide.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
 
 .entry-floor {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: clamp(0.5rem, 1.6dvh, 1rem);
   flex: 0 0 auto;
 }
 
 .entry-barrier {
   margin: 0;
-  max-width: 30ch;
+  max-width: 28ch;
   font-family: var(--sans);
-  font-size: 10.5px;
+  font-size: clamp(0.62rem, 2.6vw, 0.7rem);
   font-weight: 300;
-  line-height: 1.62;
+  line-height: 1.78;
   letter-spacing: 0.01em;
   text-align: center;
-  color: rgba(245, 245, 240, 0.36);
-  text-shadow: 0 1px 14px rgba(7, 7, 9, 0.8);
+  color: rgba(245, 245, 240, 0.34);
+  text-shadow: 0 0.08em 1em rgba(7, 7, 9, 0.8);
+}
+
+/* A barely visible way in for anyone who does not want to install the app. */
+.entry-web-continue {
+  padding: 0 0 0.15rem;
+  font-family: var(--sans);
+  font-size: clamp(0.58rem, 2.4vw, 0.65rem);
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  color: var(--silk);
+  opacity: 0.38;
+  border-bottom: 0.5px solid rgba(245, 245, 240, 0.22);
+  transition: opacity 420ms var(--organic), border-color 420ms var(--organic);
+}
+
+.entry-web-continue:hover,
+.entry-web-continue:focus-visible {
+  opacity: 0.72;
+  border-color: rgba(245, 245, 240, 0.44);
+}
+
+/* The installed app has no browser to continue in. */
+.entry.is-standalone .entry-web-continue {
+  display: none;
 }
 
 .install-offer {
-  padding: 2px 0;
+  padding: 0;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: clamp(0.56rem, 2.3vw, 0.65rem);
   font-weight: 300;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -380,34 +439,41 @@ a:focus-visible {
   border-color: var(--hairline-strong);
 }
 
-@media (max-height: 640px) {
+/* Short phones: the same hierarchy, a tighter vertical rhythm. Every value
+   stays fluid (rem / dvh / vw); no fixed pixels. */
+@media (max-height: 40rem) {
   .entry-kicker {
-    margin-bottom: 12px;
+    margin-bottom: clamp(1rem, 3dvh, 1.6rem);
   }
 
   .entry-title {
-    font-size: clamp(1.7rem, 7.4vw, 2.2rem);
+    font-size: clamp(1.55rem, 6.4vw, 2.2rem);
   }
 
   .entry-sub {
-    margin-top: 10px;
-    font-size: 12px;
+    margin-top: clamp(1rem, 3dvh, 1.5rem);
+    font-size: clamp(0.72rem, 3vw, 0.82rem);
+    line-height: 1.62;
+  }
+
+  .entry-enter {
+    margin: clamp(0.75rem, 2dvh, 1.25rem) 0;
   }
 
   .entry-btn {
-    padding: 11px 28px;
+    padding: clamp(0.7rem, 1.8dvh, 0.95rem) clamp(1.5rem, 5.5vw, 2.2rem);
   }
 }
 
 /* 360×640 class phones: the same hierarchy, tighter gutters. */
-@media (max-width: 380px) {
+@media (max-width: 24rem) {
   .entry {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: clamp(1.1rem, 5vw, 1.5rem);
+    padding-right: clamp(1.1rem, 5vw, 1.5rem);
   }
 
   .quiet-presence {
-    font-size: 8px;
+    font-size: clamp(0.46rem, 2.2vw, 0.52rem);
     letter-spacing: 0.1em;
   }
 
@@ -416,8 +482,43 @@ a:focus-visible {
   }
 
   .entry-btn {
-    min-width: min(84vw, 240px);
-    padding: 14px 22px;
+    min-width: min(84vw, 16rem);
+    padding: clamp(0.8rem, 2dvh, 1rem) clamp(1.4rem, 5vw, 2rem);
+  }
+}
+
+/* Landscape phones and very short windows: the gate still has to fit. */
+@media (max-height: 26rem) {
+  .entry-copy {
+    padding: 0;
+  }
+
+  .entry-kicker {
+    margin-bottom: clamp(0.6rem, 2dvh, 1rem);
+  }
+
+  .entry-title {
+    font-size: clamp(1.35rem, 4.6dvh, 1.8rem);
+  }
+
+  .entry-sub {
+    margin-top: clamp(0.6rem, 2dvh, 1rem);
+    max-width: 44ch;
+    font-size: clamp(0.68rem, 2.4dvh, 0.78rem);
+    line-height: 1.5;
+  }
+
+  .entry-enter {
+    margin: clamp(0.5rem, 1.5dvh, 0.9rem) 0;
+  }
+
+  .entry-btn {
+    padding: clamp(0.55rem, 1.6dvh, 0.8rem) clamp(1.2rem, 4vw, 1.8rem);
+  }
+
+  .entry-barrier {
+    font-size: clamp(0.56rem, 2.2dvh, 0.64rem);
+    line-height: 1.55;
   }
 }
 
@@ -585,30 +686,6 @@ a:focus-visible {
 .mist-canvas.is-melting {
   opacity: 0;
   transition: opacity 850ms ease;
-}
-
-.mist-hint {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--hud-gap) + 8px);
-  z-index: 7;
-  margin: 0;
-  transform: translateX(-50%);
-  font-family: var(--serif);
-  font-size: 16px;
-  font-style: italic;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-  color: rgba(245, 245, 240, 0.82);
-  text-shadow: 0 2px 20px rgba(6, 6, 7, 0.9);
-  opacity: 0;
-  transition: opacity 1200ms var(--organic);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.mist-hint.is-visible {
-  opacity: 1;
 }
 
 /* A barely perceptible trickster pulse. No filters, only a soft inner veil. */
@@ -975,10 +1052,6 @@ a:focus-visible {
     right: auto;
     width: min(100vw, calc(100dvh * 9 / 16));
     transform: translateX(-50%);
-  }
-
-  .entry-copy {
-    width: min(52vw, 420px);
   }
 
   .finale-shell {

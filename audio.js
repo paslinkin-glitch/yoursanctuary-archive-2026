@@ -5,11 +5,14 @@
  * GainNode voice at a time. No <audio> tags, no createMediaElementSource, no
  * oscillators, no compressor and no background preloading of the next MP3.
  *
- * Sixteen velvet beds only — fog, water, space and rain. A track keeps breathing
+ * Thirteen clean velvet beds only — fog, water and rain. The low-frequency
+ * `space-*` drones are gone, and a 95 Hz highpass sits between the bus and the
+ * destination so a phone speaker never hums or booms. A track keeps breathing
  * across frames of the same sound category for at most five frames; a category
- * change (or the fifth frame) gets an 800 ms fade-out and a 900 ms fade-in to
- * MUSIC_GAIN 0.24, a studio level that never clips a phone speaker. iOS Safari
- * is unlocked synchronously from the caller's gesture.
+ * change (or the fifth frame) is a soft crossfade to MUSIC_GAIN 0.24. Every
+ * previous voice is stopped and disconnected after its fade, so two beds can
+ * never sound at once. iOS Safari is unlocked synchronously from the caller's
+ * gesture.
  */
 (() => {
   'use strict';
@@ -36,18 +39,16 @@
     { id: 'water-02', category: 'water', url: `${AUDIO_BASE}water-02.mp3` },
     { id: 'water-03', category: 'water', url: `${AUDIO_BASE}water-03.mp3` },
     { id: 'water-04', category: 'water', url: `${AUDIO_BASE}water-04.mp3` },
-    { id: 'space-01', category: 'space', url: `${AUDIO_BASE}space-01.mp3` },
-    { id: 'space-02', category: 'space', url: `${AUDIO_BASE}space-02.mp3` },
-    { id: 'space-03', category: 'space', url: `${AUDIO_BASE}space-03.mp3` },
     { id: 'rain-01', category: 'rain', url: `${AUDIO_BASE}rain-01.mp3` },
     { id: 'rain-02', category: 'rain', url: `${AUDIO_BASE}rain-02.mp3` },
     { id: 'rain-03', category: 'rain', url: `${AUDIO_BASE}rain-03.mp3` },
     { id: 'rain-04', category: 'rain', url: `${AUDIO_BASE}rain-04.mp3` },
   ];
 
-  // Fire crackle, voices and street noise are gone from the pool. Older
-  // catalogs still name those textures, so every removed family folds softly
-  // into the fog and deep-space beds instead of falling silent.
+  // Fire crackle, voices, street noise and the low space drones are gone from
+  // the pool. Older catalogs still name those textures, so every removed family
+  // folds softly into the fog and water beds instead of falling silent — and
+  // never back into a track that hums on a phone speaker.
   const TRACK_ALIASES = {
     'city-01': 'fog-01',
     'city-02': 'fog-02',
@@ -56,13 +57,16 @@
     'fire-01': 'fog-01',
     'fire-02': 'fog-02',
     'fire-03': 'fog-03',
-    'people-01': 'space-01',
-    'people-02': 'space-02',
-    'people-03': 'space-03',
-    'road-01': 'space-01',
-    'road-02': 'space-02',
-    'road-03': 'space-03',
-    'road-04': 'space-01',
+    'people-01': 'water-01',
+    'people-02': 'water-02',
+    'people-03': 'water-03',
+    'road-01': 'water-01',
+    'road-02': 'water-02',
+    'road-03': 'water-03',
+    'road-04': 'water-04',
+    'space-01': 'fog-05',
+    'space-02': 'water-04',
+    'space-03': 'fog-04',
     // Fourteen legacy identifiers folded onto real files of the same family,
     // so an older catalog can never open a frame in silence.
     'fog-06': 'fog-01',
@@ -71,10 +75,10 @@
     'fog-09': 'fog-04',
     'rain-05': 'rain-01',
     'rain-06': 'rain-02',
-    'road-05': 'road-01',
-    'road-06': 'road-02',
-    'space-04': 'space-01',
-    'space-05': 'space-02',
+    'road-05': 'water-02',
+    'road-06': 'water-03',
+    'space-04': 'fog-02',
+    'space-05': 'water-01',
     'water-05': 'water-01',
     'water-06': 'water-02',
     'water-07': 'water-03',
@@ -90,7 +94,9 @@
 
   let ctx = null;
   let bus = null;
+  let highpass = null;
   let voice = null; // { source, gain, track }
+  const activeVoices = [];
   let currentCategory = '';
   let framesOnTrack = 0;
   let holdFactor = 1;
@@ -109,7 +115,15 @@
     ctx = new AudioContextClass();
     bus = ctx.createGain();
     bus.gain.value = 1;
-    bus.connect(ctx.destination);
+    // A studio highpass at 95 Hz: it cuts the rumble and the boom that a phone
+    // speaker renders as a low hum, while every fog, water and rain bed keeps
+    // its body. Q 0.7 keeps the slope gentle and free of resonance.
+    highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 95;
+    highpass.Q.value = 0.7;
+    bus.connect(highpass);
+    highpass.connect(ctx.destination);
     return ctx;
   }
 
@@ -269,26 +283,43 @@
     return FINALE_FACTORS[index - finalStart] || 1;
   }
 
+  function retireVoice(entry, fade = CROSSFADE_OUT) {
+    if (!entry) return;
+    const index = activeVoices.indexOf(entry);
+    if (index > -1) activeVoices.splice(index, 1);
+    rampGain(entry.gain, 0, fade);
+    setTimeout(() => {
+      try {
+        entry.source.stop();
+      } catch (_) {
+        /* already stopped */
+      }
+      try {
+        entry.source.disconnect();
+      } catch (_) {
+        /* already disconnected */
+      }
+      try {
+        entry.gain.disconnect();
+      } catch (_) {
+        /* already disconnected */
+      }
+    }, fade * 1000 + 120);
+  }
+
+  function retireAllVoices(fade = CROSSFADE_OUT) {
+    activeVoices.slice().forEach((entry) => retireVoice(entry, fade));
+  }
+
   async function startVoice(track) {
     if (!ctx || !track) return;
     const token = ++playToken;
-    const previous = voice;
-    if (previous) {
-      rampGain(previous.gain, 0, CROSSFADE_OUT);
-      const previousVoice = previous;
-      setTimeout(() => {
-        try {
-          previousVoice.source.stop();
-        } catch (_) {
-          /* already stopped */
-        }
-        try {
-          previousVoice.gain.disconnect();
-        } catch (_) {
-          /* already disconnected */
-        }
-      }, CROSSFADE_OUT * 1000 + 120);
-    }
+    // Every voice already sounding starts its fade on this tick and is stopped
+    // and disconnected for good when the fade ends. A fast swipe can therefore
+    // never leave two beds playing under one frame.
+    retireAllVoices(CROSSFADE_OUT);
+    voice = null;
+    currentCategory = '';
 
     let buffer = await loadBuffer(track);
     if (!buffer) {
@@ -299,6 +330,8 @@
         if (fallbackTwo && fallbackTwo.id !== track.id) buffer = await loadBuffer(fallbackTwo);
       }
     }
+    // A newer request superseded this one while the MP3 was loading: the newer
+    // voice is the only one allowed to exist.
     if (token !== playToken) return;
     if (!buffer || !ctx) return;
 
@@ -309,13 +342,16 @@
     gain.gain.value = 0.0001;
     source.connect(gain);
     gain.connect(bus);
-    voice = { source, gain, track };
+    const entry = { source, gain, track };
+    activeVoices.push(entry);
+    voice = entry;
     currentCategory = track.category;
     framesOnTrack = 1;
     pushRecent(track.id);
     try {
       source.start(0);
     } catch (_) {
+      retireVoice(entry, 0);
       return;
     }
     rampGain(gain, targetGain(), CROSSFADE_IN);
@@ -365,24 +401,10 @@
 
   function stop(fade = CROSSFADE_OUT) {
     playToken += 1;
-    if (!voice) return;
-    const previousVoice = voice;
     voice = null;
     currentCategory = '';
     framesOnTrack = 0;
-    rampGain(previousVoice.gain, 0, fade);
-    setTimeout(() => {
-      try {
-        previousVoice.source.stop();
-      } catch (_) {
-        /* already stopped */
-      }
-      try {
-        previousVoice.gain.disconnect();
-      } catch (_) {
-        /* already disconnected */
-      }
-    }, fade * 1000 + 120);
+    retireAllVoices(fade);
   }
 
   window.SanctuaryAudio = {

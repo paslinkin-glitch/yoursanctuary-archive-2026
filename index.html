@@ -17,7 +17,7 @@
   <link rel="icon" href="./favicon.ico" sizes="48x48 32x32" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=4" />
+  <link rel="stylesheet" href="./style.css?v=5" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Yoursanctuary" />
@@ -77,11 +77,13 @@
 
     <div class="entry-enter">
       <button type="button" id="entry-enter-btn" class="entry-btn">Install the app</button>
+      <p class="entry-install-guide" id="entry-install-guide" hidden>Tap Share in your browser bar → Add to Home Screen to open in full screen.</p>
     </div>
 
     <footer class="entry-floor">
       <button type="button" id="install-btn" class="install-offer" hidden>Install the app</button>
       <p class="entry-barrier" id="entry-barrier">Free and no sign-up. No accounts, no profiles, no inflated counters.</p>
+      <button type="button" id="entry-web-continue" class="entry-web-continue">Continue in browser</button>
     </footer>
   </div>
 
@@ -95,7 +97,6 @@
 
     <div class="stage-shade" aria-hidden="true"></div>
     <canvas id="mist-canvas" class="mist-canvas" hidden></canvas>
-    <p id="mist-hint" class="mist-hint" hidden>Clear the mist with your hand</p>
 
     <div class="bottom-hud">
       <p class="caption" id="caption">
@@ -145,10 +146,10 @@
     <p class="installed-sub">Open the app to watch full screen</p>
   </div>
 
-  <script src="./videos-data.js?v=4"></script>
-  <script src="./player.js?v=4"></script>
-  <script src="./mist.js?v=4"></script>
-  <script src="./audio.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./videos-data.js?v=5"></script>
+  <script src="./player.js?v=5"></script>
+  <script src="./mist.js?v=5"></script>
+  <script src="./audio.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

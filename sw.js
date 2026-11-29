@@ -5,17 +5,17 @@
  * bypass for the Timeweb S3 video/audio host. Range responses (HTTP 206) are
  * never written to the cache: a partially cached frame would break the loop.
  */
-const CACHE = 'sanctuary-shell-v4';
+const CACHE = 'sanctuary-shell-v5';
 
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=4',
-  './player.js?v=4',
-  './mist.js?v=4',
-  './audio.js?v=4',
-  './app.js?v=4',
-  './videos-data.js?v=4',
+  './style.css?v=5',
+  './player.js?v=5',
+  './mist.js?v=5',
+  './audio.js?v=5',
+  './app.js?v=5',
+  './videos-data.js?v=5',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

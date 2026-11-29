@@ -66,7 +66,9 @@
       presence: 'quiet presences',
       presenceOne: 'quiet presence',
       giftNote: 'You were handed 3 minutes of silence',
-      mistHint: 'Clear the mist with your hand',
+      installGuide:
+        'Tap Share in your browser bar → Add to Home Screen to open in full screen.',
+      webContinue: 'Continue in browser',
       reflections: {
         held: [
           'You stayed long enough for the room to notice you.',
@@ -110,7 +112,9 @@
       presence: 'тихих присутствий',
       presenceOne: 'тихое присутствие',
       giftNote: 'Тебе передали 3 минуты тишины',
-      mistHint: 'Проведите рукой сквозь туман',
+      installGuide:
+        'Нажмите „Поделиться“ на панели браузера → „На экран Домой“, чтобы открыть пространство во весь экран.',
+      webContinue: 'Открыть в браузере',
       reflections: {
         held: [
           'Ты задержался достаточно, чтобы пространство тебя заметило.',
@@ -164,6 +168,8 @@
     entryTitle: $('entry-title'),
     entrySub: $('entry-sub'),
     enterBtn: $('entry-enter-btn'),
+    installGuide: $('entry-install-guide'),
+    webContinue: $('entry-web-continue'),
     barrier: $('entry-barrier'),
     giftNote: $('gift-note'),
     presenceCount: $('presence-count'),
@@ -171,7 +177,6 @@
     stage: $('stage'),
     progress: $('session-progress-fill'),
     mistCanvas: $('mist-canvas'),
-    mistHint: $('mist-hint'),
     caption: $('caption'),
     captionBody: $('caption-body'),
     finale: $('finale'),
@@ -235,7 +240,6 @@
   let idleTimer = 0;
   let finaleTimer = 0;
   let holdTimer = 0;
-  let pointerState = null;
   let holdStartedAt = 0;
   let wheelLockedAt = 0;
   let deferredPrompt = null;
@@ -505,7 +509,8 @@
     if (dom.enterBtn) dom.enterBtn.textContent = entryButtonLabel();
     if (dom.barrier) dom.barrier.textContent = t('barrier');
     if (dom.giftNote) dom.giftNote.textContent = t('giftNote');
-    if (dom.mistHint) dom.mistHint.textContent = t('mistHint');
+    if (dom.installGuide) dom.installGuide.textContent = t('installGuide');
+    if (dom.webContinue) dom.webContinue.textContent = t('webContinue');
     if (dom.finaleInstall) dom.finaleInstall.textContent = t('installFinale');
     if (dom.artNote) dom.artNote.textContent = t('archiveNote');
     if (dom.gift) dom.gift.textContent = t('gift');
@@ -944,10 +949,19 @@
     updateProgress();
     let frameReady = null;
     if (player) {
-      frameReady = Promise.resolve(
-        player.show(clip, path[pos + 1] || null, { fromMist: Boolean(options.fromMist) })
-      ).catch(() => {});
+      // show() is invoked synchronously on this tick, even when the previous
+      // 320 ms crossfade is still running: the newest frame always wins, and a
+      // refusing player never blocks the sound or the caption below.
+      try {
+        frameReady = Promise.resolve(
+          player.show(clip, path[pos + 1] || null, { fromMist: Boolean(options.fromMist) })
+        ).catch(() => {});
+      } catch (_) {
+        frameReady = null;
+      }
     }
+    // The sound and the words hand over on the same tick as the picture: a
+    // swipe can never leave the old track playing under the new frame.
     if (audio) audio.playFor(clip, { index: pos, total: path.length });
     // The threshold frame opens inside its own fog: the canvas is painted
     // before the caption is allowed to appear, so nothing glows underneath.
@@ -980,6 +994,10 @@
     const dwell = performance.now() - shownAt;
     if (dwell > 0 && dwell < 10 * 60 * 1000) metrics.dwell.push(dwell);
     pos = index;
+    // No queue and no debounce: renderFrame() calls player.show() and
+    // audio.playFor() for path[pos] right here, whatever state the previous
+    // transition is in. A fast swipe always lands picture, sound and text on the
+    // same frame.
     renderFrame(options);
   }
 
@@ -992,9 +1010,8 @@
     dom.stage.classList.remove('is-resting');
     dom.stage.classList.add('is-story-active');
     if (audio) audio.setStoryReveal(0);
-    mist.init(dom.mistCanvas, dom.stage, { hintEl: dom.mistHint });
+    mist.init(dom.mistCanvas, dom.stage);
     mist.start({
-      hintEl: dom.mistHint,
       onPrime: () => {
         if (audio) {
           audio.primeAudioGesture();
@@ -1159,12 +1176,33 @@
     window.trackSanctuaryEvent && window.trackSanctuaryEvent('session_start');
   }
 
+  function showInstallGuide() {
+    if (!dom.installGuide) return;
+    dom.installGuide.hidden = false;
+    requestAnimationFrame(() => {
+      if (dom.installGuide) dom.installGuide.classList.add('is-visible');
+    });
+  }
+
+  function hideInstallGuide() {
+    if (!dom.installGuide) return;
+    dom.installGuide.classList.remove('is-visible');
+    dom.installGuide.hidden = true;
+  }
+
   function bindEntry() {
     if (standalone && dom.entry) dom.entry.classList.add('is-standalone');
 
     document.querySelectorAll('.lang-switch-btn').forEach((button) => {
       button.addEventListener('click', () => applyLanguage(button.dataset.lang));
     });
+
+    function unlockAudio() {
+      if (!audio) return;
+      audio.unlock();
+      audio.primeAudioGesture();
+      audio.enableSoundscape();
+    }
 
     if (dom.enterBtn) {
       dom.enterBtn.addEventListener('pointerdown', () => {
@@ -1173,73 +1211,152 @@
       dom.enterBtn.addEventListener('click', () => {
         // The audio context is unlocked synchronously inside the gesture, before
         // any install dialog can take the user out of it.
-        if (audio) {
-          audio.unlock();
-          audio.primeAudioGesture();
-          audio.enableSoundscape();
+        unlockAudio();
+        // In the installed app the button is the door.
+        if (standalone) {
+          enterSpace();
+          return;
         }
+        // In a browser the button offers the installation and never opens the
+        // feed by itself. With a real prompt (Android Chrome, Edge, Samsung) the
+        // prompt is called; without one (iPhone Safari, desktop Safari, Firefox)
+        // the calm Home Screen instruction appears under the button.
         const decision = promptInstall();
-        if (decision) decision.then(enterSpace, enterSpace);
-        else enterSpace();
+        if (decision) {
+          hideInstallGuide();
+          decision.then(() => {}, () => {});
+          return;
+        }
+        showInstallGuide();
+      });
+    }
+
+    // The quiet second way in: the space still opens in a plain browser tab.
+    if (dom.webContinue) {
+      dom.webContinue.addEventListener('click', () => {
+        unlockAudio();
+        hideInstallGuide();
+        enterSpace();
       });
     }
   }
 
   function bindStage() {
-    dom.stage.addEventListener('pointerdown', (event) => {
-      if (!entered || finaleOpen) return;
-      if (mistBusy() || mistPending) return;
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      pointerState = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        at: performance.now(),
-        moved: false,
-      };
+    // One gesture at a time, owned by the stage. Touch screens use the native
+    // touch events — the browser never cancels those mid-swipe the way it can
+    // cancel a pointer gesture with pointercancel — and a mouse keeps
+    // mousedown / mouseup with exactly the same geometry.
+    let gesture = null;
+    let lastTouchAt = 0;
+
+    function canStartGesture() {
+      return entered && !finaleOpen && !mistBusy() && !mistPending;
+    }
+
+    function startGesture(x, y) {
+      if (!canStartGesture()) return;
+      if (audio && !audio.unlocked) {
+        audio.unlock();
+        audio.enableSoundscape();
+      }
+      gesture = { x, y, at: performance.now(), moved: false };
       wake();
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
-        if (pointerState && !pointerState.moved) beginHold();
+        if (gesture && !gesture.moved) beginHold();
       }, HOLD_DELAY_MS);
-    });
+    }
 
-    dom.stage.addEventListener('pointermove', (event) => {
-      if (!pointerState || event.pointerId !== pointerState.id) return;
-      const dx = event.clientX - pointerState.x;
-      const dy = event.clientY - pointerState.y;
-      if (Math.hypot(dx, dy) > 14) {
-        pointerState.moved = true;
+    function moveGesture(x, y) {
+      if (!gesture) return;
+      if (Math.hypot(x - gesture.x, y - gesture.y) > 14) {
+        gesture.moved = true;
         clearTimeout(holdTimer);
         if (holdStartedAt) endHold();
       }
-    });
+    }
 
-    const finishPointer = (event) => {
-      if (!pointerState || event.pointerId !== pointerState.id) return;
+    function endGesture(x, y) {
+      if (!gesture) return;
       clearTimeout(holdTimer);
-      const state = pointerState;
-      pointerState = null;
-      const dx = event.clientX - state.x;
-      const dy = event.clientY - state.y;
-      const elapsed = performance.now() - state.at;
+      const state = gesture;
+      gesture = null;
       if (holdStartedAt) {
         endHold();
         return;
       }
+      const dx = x - state.x;
+      const dy = y - state.y;
+      const elapsed = performance.now() - state.at;
       const thresholdPx = Math.max(44, dom.stage.clientHeight * 0.06);
       if (Math.abs(dy) >= thresholdPx && Math.abs(dy) > Math.abs(dx) * 1.15 && elapsed < 1400) {
         if (dy < 0) advance();
         else retreat();
       }
-    };
+    }
 
-    dom.stage.addEventListener('pointerup', finishPointer);
-    dom.stage.addEventListener('pointercancel', () => {
+    function cancelGesture() {
       clearTimeout(holdTimer);
-      pointerState = null;
+      gesture = null;
       if (holdStartedAt) endHold();
+    }
+
+    dom.stage.addEventListener(
+      'touchstart',
+      (event) => {
+        lastTouchAt = performance.now();
+        // A second finger abandons the swipe instead of fighting the first one.
+        if (event.touches.length > 1) {
+          cancelGesture();
+          return;
+        }
+        const touch = event.touches[0];
+        if (touch) startGesture(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+
+    dom.stage.addEventListener(
+      'touchmove',
+      (event) => {
+        const touch = event.touches[0];
+        if (touch) moveGesture(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+
+    dom.stage.addEventListener(
+      'touchend',
+      (event) => {
+        const touch = event.changedTouches && event.changedTouches[0];
+        if (!touch) {
+          cancelGesture();
+          return;
+        }
+        endGesture(touch.clientX, touch.clientY);
+      },
+      { passive: true }
+    );
+
+    dom.stage.addEventListener('touchcancel', cancelGesture, { passive: true });
+
+    dom.stage.addEventListener('mousedown', (event) => {
+      if (event.button !== 0) return;
+      // Phones synthesise mouse events after a touch; a delayed synthetic
+      // mouseup would otherwise arm the hold timer for a few milliseconds.
+      if (performance.now() - lastTouchAt < 900) return;
+      startGesture(event.clientX, event.clientY);
     });
+
+    window.addEventListener('mousemove', (event) => moveGesture(event.clientX, event.clientY));
+
+    window.addEventListener('mouseup', (event) => {
+      if (!gesture) return;
+      endGesture(event.clientX, event.clientY);
+    });
+
+    // A mouse gesture that leaves the window must not stay half-open.
+    window.addEventListener('blur', cancelGesture);
 
     dom.stage.addEventListener(
       'wheel',
@@ -1676,14 +1793,19 @@
     }, 4200);
   }
 
-  // Returns the user's install decision so the entry button can continue into
-  // the space afterwards; null when the browser has no install prompt (iOS).
+  // Returns the user's install decision, or null when the browser offers no
+  // install prompt at all (iPhone Safari, desktop Safari, Firefox). The entry
+  // button uses the null to show the calm Home Screen instruction instead.
   function promptInstall() {
     if (!deferredPrompt) return null;
     const prompt = deferredPrompt;
     deferredPrompt = null;
-    dom.finaleInstall.hidden = true;
-    prompt.prompt();
+    if (dom.finaleInstall) dom.finaleInstall.hidden = true;
+    try {
+      prompt.prompt();
+    } catch (_) {
+      return null;
+    }
     return Promise.resolve(prompt.userChoice).catch(() => null);
   }
 
@@ -1691,6 +1813,8 @@
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       deferredPrompt = event;
+      // A real prompt beats the written instruction.
+      hideInstallGuide();
       if (dom.finaleInstall) dom.finaleInstall.hidden = false;
     });
 

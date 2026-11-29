@@ -25,21 +25,18 @@
   const BRUSH_MIN = 80;
   const BRUSH_MAX = 95;
   const MELT_MS = 850;
-  const HINT_DELAY_MS = 2600;
   const GRID_COLS = 44;
   const GRID_ROWS = 80;
 
   let canvas = null;
   let stage = null;
   let ctx = null;
-  let hintEl = null;
   let callbacks = {};
 
   let active = false;
   let melting = false;
   let sceneStartedAt = 0;
   let rafId = 0;
-  let hintTimer = 0;
   let holdTimer = 0;
   let dpr = 1;
   let width = 0;
@@ -243,25 +240,12 @@
     };
   }
 
-  function hideHint() {
-    if (!hintEl) return;
-    hintEl.classList.remove('is-visible');
-    hintEl.hidden = true;
-  }
-
-  function showHint() {
-    if (!hintEl || !active) return;
-    hintEl.hidden = false;
-    requestAnimationFrame(() => hintEl.classList.add('is-visible'));
-  }
-
   function onPointerDown(event) {
     if (!active) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     ensureGesturePrime();
-    hideHint();
     drawing = true;
     const point = pointFromEvent(event);
     lastPoint = null;
@@ -406,7 +390,6 @@
     active = false;
     drawing = false;
     endHold();
-    hideHint();
     canvas.classList.remove('is-visible');
     canvas.classList.add('is-melting');
     setTimeout(() => {
@@ -427,8 +410,6 @@
     melting = false;
     drawing = false;
     endHold();
-    clearTimeout(hintTimer);
-    hideHint();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
     detachListeners();
@@ -462,20 +443,13 @@
     frameSkip = 0;
     paint(performance.now());
     if (stage) stage.classList.add('is-story-active');
-    if (hintEl) {
-      hintEl.hidden = true;
-      hintEl.classList.remove('is-visible');
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(showHint, HINT_DELAY_MS);
-    }
     attachListeners();
     rafId = requestAnimationFrame(drawFrame);
   }
 
-  function init(canvasEl, stageEl, options = {}) {
+  function init(canvasEl, stageEl) {
     canvas = canvasEl;
     stage = stageEl;
-    hintEl = options.hintEl || null;
     if (!canvas) return;
     ctx = canvas.getContext('2d', { alpha: true });
     canvas.hidden = true;
