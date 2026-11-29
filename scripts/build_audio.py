@@ -12,9 +12,11 @@ Commons or from FFmpeg synthesis:
 1. ``highpass=f=150``      — the sub-bass rumble a phone speaker renders as hum;
 2. ``lowpass=f=6500``      — the brittle top of codec noise and hiss;
 3. a 1.5 s loop seam       — the tail of the render dissolves into its head;
-4. ``loudnorm=I=-19:TP=-3:LRA=7`` — measured on the finished loop and applied
-   linearly, so the slow 0.11 Hz breathing survives instead of being pumped
-   away by a dynamic normaliser.
+4. ``loudnorm=I=-19:TP=-3:LRA=7`` — measured on the finished loop. The measured
+   offset is applied as *one static gain* and a look-ahead limiter catches the
+   peaks, because loudnorm's dynamic mode would pump the slow 0.11 Hz breathing
+   away. (When the peak budget allows, the same offset is applied by loudnorm
+   itself in ``linear`` mode.)
 
 Tracks (20 s, 192 kbps, 44.1 kHz, stereo):
 
@@ -73,6 +75,10 @@ HIGH_CUT_HZ = 6500        # lowpass: softens the brittle top
 PIANO_LOWPASS_HZ = 1800   # warm, muted electric piano
 WAVE_HZ = 0.11            # the slow natural swell, ~9.1 s per breath
 LOUDNESS = "I=-19:TP=-3:LRA=7"
+TARGET_I = -19.0
+# alimiter works on sample peaks; -4 dBFS leaves room for the inter-sample
+# overshoot that MP3 encoding adds, so the delivered true peak stays under -3.
+LIMIT_LINEAR = 0.63
 
 MP3_CONTENT_TYPE = "audio/mpeg"
 CACHE_CONTROL = "public, max-age=31536000, immutable"
@@ -763,8 +769,37 @@ def measure_loudness(path: Path) -> dict[str, str]:
     return data
 
 
+def measure_lra(path: Path) -> float:
+    """Short-term loudness range (EBU R128) of the finished bed."""
+
+    result = run(
+        [
+            which_ffmpeg(),
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            str(path),
+            "-af",
+            "ebur128=peak=true",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture=True,
+    )
+    match = re.search(r"LRA:\s*(-?[\d.]+)\s*LU", result.stderr or "")
+    return float(match.group(1)) if match else -1.0
+
+
 def render_loop(source: Path, destination: Path, workdir: Path) -> dict[str, str]:
-    """Apply the clean chain, then encode a 192 kbps 44.1 kHz stereo MP3."""
+    """Clean chain, one static loudness gain, a peak limiter, then the MP3.
+
+    loudnorm measures the finished loop and sets the target. Its *dynamic* mode
+    would neutralise the 0.11 Hz swell within a few seconds, so the measured
+    offset is applied once as a static gain and a look-ahead limiter catches the
+    peaks. If the peak budget leaves room, the offset is applied by loudnorm
+    itself in linear mode instead — same result, one less stage.
+    """
 
     loop_wav = workdir / f"{destination.stem}-loop.wav"
     run(
@@ -791,15 +826,56 @@ def render_loop(source: Path, destination: Path, workdir: Path) -> dict[str, str
     )
 
     measured = measure_loudness(loop_wav)
-    linear = (
-        f"loudnorm={LOUDNESS}"
-        f":measured_I={measured['input_i']}"
-        f":measured_TP={measured['input_tp']}"
-        f":measured_LRA={measured['input_lra']}"
-        f":measured_thresh={measured['input_thresh']}"
-        f":offset={measured['target_offset']}"
-        ":linear=true"
-    )
+    gain_db = TARGET_I - float(measured["input_i"])
+    peak_after_gain = float(measured["input_tp"]) + gain_db
+
+    if peak_after_gain <= -3.0:
+        # The peaks already fit: let loudnorm apply one linear offset.
+        linear = (
+            f"loudnorm={LOUDNESS}"
+            f":measured_I={measured['input_i']}"
+            f":measured_TP={measured['input_tp']}"
+            f":measured_LRA={measured['input_lra']}"
+            f":measured_thresh={measured['input_thresh']}"
+            f":offset={measured['target_offset']}"
+            ":linear=true"
+        )
+        shaped = loop_wav
+        apply_filter = f"{linear},aresample={SAMPLE_RATE}"
+    else:
+        # One static gain for the whole bed, then a look-ahead limiter. Two
+        # passes converge: limiting removes a little energy, the residual is
+        # folded back into the gain. The swell is never tracked, only the peaks.
+        shaped = workdir / f"{destination.stem}-shaped.wav"
+        apply_filter = ""
+        for _ in range(3):
+            run(
+                [
+                    which_ffmpeg(),
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-i",
+                    str(loop_wav),
+                    "-af",
+                    f"volume={gain_db:.3f}dB,"
+                    f"alimiter=limit={LIMIT_LINEAR}:attack=5:release=90:level=0,"
+                    f"aresample={SAMPLE_RATE}",
+                    "-ar",
+                    str(SAMPLE_RATE),
+                    "-ac",
+                    str(CHANNELS),
+                    "-c:a",
+                    "pcm_f32le",
+                    str(shaped),
+                ]
+            )
+            residual = TARGET_I - float(measure_loudness(shaped)["input_i"])
+            if abs(residual) <= 0.25:
+                break
+            gain_db += residual
+
     run(
         [
             which_ffmpeg(),
@@ -808,9 +884,9 @@ def render_loop(source: Path, destination: Path, workdir: Path) -> dict[str, str
             "error",
             "-y",
             "-i",
-            str(loop_wav),
+            str(shaped),
             "-af",
-            f"{linear},aresample={SAMPLE_RATE}",
+            apply_filter or f"aresample={SAMPLE_RATE}",
             "-c:a",
             "libmp3lame",
             "-b:a",
@@ -826,6 +902,8 @@ def render_loop(source: Path, destination: Path, workdir: Path) -> dict[str, str
             str(destination),
         ]
     )
+    if shaped != loop_wav:
+        shaped.unlink(missing_ok=True)
     loop_wav.unlink(missing_ok=True)
     return measured
 
@@ -976,7 +1054,7 @@ def build_track(
         )
 
     mp3 = outdir / f"{track.id}.mp3"
-    measured = render_loop(raw, mp3, workdir)
+    render_loop(raw, mp3, workdir)
     raw.unlink(missing_ok=True)
 
     summary = media_summary(mp3)
@@ -1000,12 +1078,33 @@ def build_track(
             f"({levels['low_band_rms_db']:.1f} dB vs {levels['rms_db']:.1f} dB)"
         )
 
+    # What matters is the loudness of the delivered MP3, not of the material
+    # before normalisation. loudnorm's measurement pass reports both.
+    final = measure_loudness(mp3)
+    final_i = float(final["input_i"])
+    final_tp = float(final["input_tp"])
+    lra = measure_lra(mp3)
+    if abs(final_i - TARGET_I) > 1.0:
+        raise BuildError(
+            f"{track.id}: delivered loudness is {final_i:.2f} LUFS, "
+            f"target is {TARGET_I:.0f} ± 1 LUFS"
+        )
+    if final_tp > -2.5:
+        raise BuildError(
+            f"{track.id}: true peak {final_tp:.2f} dBTP is above the -3 dBTP ceiling"
+        )
+    if 0 <= lra < 1.5:
+        log(
+            f"  warning: {track.id} loudness range is {lra:.1f} LU — "
+            "the slow swell may have been flattened"
+        )
+
     log(
         f"  ✓ {track.id}: {summary['duration']:.2f}s, {summary['bit_rate'] // 1000} kbps, "
         f"{summary['sample_rate']} Hz / {summary['channels']} ch, "
+        f"{final_i:.2f} LUFS, true peak {final_tp:.1f} dBTP, LRA {lra:.1f} LU, "
         f"peak {levels['peak_db']:.1f} dB, rms {levels['rms_db']:.1f} dB, "
-        f"under-80Hz {levels['low_band_rms_db']:.1f} dB, "
-        f"loudness {measured['input_i']} LUFS"
+        f"under-80Hz {levels['low_band_rms_db']:.1f} dB"
     )
     return {
         "id": track.id,
@@ -1019,8 +1118,9 @@ def build_track(
         "bit_rate": summary["bit_rate"],
         "sample_rate": summary["sample_rate"],
         "channels": summary["channels"],
-        "measured_i": measured["input_i"],
-        "measured_tp": measured["input_tp"],
+        "loudness_lufs": final_i,
+        "true_peak_dbtp": final_tp,
+        "loudness_range_lu": lra,
         "peak_db": levels["peak_db"],
         "rms_db": levels["rms_db"],
         "low_band_rms_db": levels["low_band_rms_db"],
