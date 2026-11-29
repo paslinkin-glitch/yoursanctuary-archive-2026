@@ -150,6 +150,10 @@ a:focus-visible {
     calc(env(safe-area-inset-bottom, 0px) + clamp(16px, 3dvh, 30px));
   overflow: hidden;
   background: var(--void);
+  /* The entry is a gate, not a page: no pull-to-refresh, no rubber-band, no
+     swipe. The install / enter button is the only way in. */
+  touch-action: none;
+  overscroll-behavior: none;
   transition: opacity 900ms var(--organic), transform 900ms var(--organic);
 }
 
@@ -230,6 +234,9 @@ a:focus-visible {
   align-items: baseline;
   gap: 6px;
   margin: 0;
+  margin-left: auto;
+  justify-content: flex-end;
+  text-align: right;
   min-width: 0;
   font-family: var(--mono);
   font-size: 8.5px;
@@ -255,21 +262,22 @@ a:focus-visible {
 .entry-kicker {
   margin: 0 0 clamp(18px, 3.4dvh, 30px);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: clamp(9px, 2.3vw, 10px);
   font-weight: 300;
-  letter-spacing: 0.32em;
+  letter-spacing: 0.36em;
   text-transform: uppercase;
   color: var(--champagne);
-  opacity: 0.82;
+  opacity: 0.78;
 }
 
 .entry-title {
-  margin: 0;
+  margin: 0 auto;
+  max-width: 15ch;
   font-family: var(--serif);
-  font-size: clamp(2rem, 8.2vw, 3rem);
+  font-size: clamp(1.85rem, 7.6vw, 2.85rem);
   font-weight: 300;
-  line-height: 1.18;
-  letter-spacing: 0.012em;
+  line-height: 1.16;
+  letter-spacing: 0.01em;
   color: var(--silk);
   text-wrap: balance;
   text-shadow: 0 2px 28px rgba(7, 7, 9, 0.85);
@@ -277,13 +285,13 @@ a:focus-visible {
 
 .entry-sub {
   margin: clamp(16px, 3dvh, 26px) auto 0;
-  max-width: 34ch;
+  max-width: 32ch;
   font-family: var(--sans);
-  font-size: clamp(12px, 3.3vw, 13.5px);
+  font-size: clamp(13px, 3.5vw, 15px);
   font-weight: 300;
-  line-height: 1.72;
+  line-height: 1.68;
   letter-spacing: 0.008em;
-  color: var(--silk-dim);
+  color: rgba(245, 245, 240, 0.68);
   text-wrap: pretty;
   text-shadow: 0 1px 16px rgba(7, 7, 9, 0.8);
 }
@@ -303,20 +311,21 @@ a:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
   flex: 0 0 auto;
 }
 
 .entry-btn {
-  min-width: 168px;
-  padding: 14px 42px;
+  min-width: min(76vw, 260px);
+  padding: 15px 32px;
   border: 1px solid var(--hairline-strong);
   border-radius: 999px;
   background: rgba(7, 7, 9, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 300;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.26em;
   text-transform: uppercase;
   color: var(--silk);
   box-shadow: 0 0 40px rgba(214, 199, 178, 0.06);
@@ -330,45 +339,7 @@ a:focus-visible {
   box-shadow: 0 0 52px rgba(214, 199, 178, 0.12);
 }
 
-.entry-thread {
-  display: none;
-  width: 1px;
-  height: 44px;
-  background: linear-gradient(180deg, rgba(214, 199, 178, 0) 0%, rgba(214, 199, 178, 0.7) 50%, rgba(214, 199, 178, 0) 100%);
-  overflow: visible;
-  position: relative;
-}
-
-.entry-thread i {
-  position: absolute;
-  left: -1.5px;
-  bottom: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--silk);
-  box-shadow: 0 0 12px rgba(214, 199, 178, 0.7);
-  animation: threadRise 4.2s ease-in-out infinite;
-}
-
-@keyframes threadRise {
-  0% { transform: translateY(0); opacity: 0; }
-  28% { opacity: 0.9; }
-  78% { opacity: 0.5; }
-  100% { transform: translateY(-40px); opacity: 0; }
-}
-
-.entry.is-standalone .entry-btn {
-  display: none;
-}
-
-.entry.is-standalone .entry-thread {
-  display: block;
-}
-
-.entry.is-standalone .entry-gift {
-  margin-bottom: 0;
-}
+/* The button is the only door in both the browser and the installed app. */
 
 .entry-floor {
   display: flex;
@@ -409,16 +380,6 @@ a:focus-visible {
   border-color: var(--hairline-strong);
 }
 
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  .entry-btn {
-    display: none;
-  }
-
-  .entry-thread {
-    display: block;
-  }
-}
-
 @media (max-height: 640px) {
   .entry-kicker {
     margin-bottom: 12px;
@@ -434,7 +395,29 @@ a:focus-visible {
   }
 
   .entry-btn {
-    padding: 11px 34px;
+    padding: 11px 28px;
+  }
+}
+
+/* 360×640 class phones: the same hierarchy, tighter gutters. */
+@media (max-width: 380px) {
+  .entry {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .quiet-presence {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  .entry-kicker {
+    letter-spacing: 0.3em;
+  }
+
+  .entry-btn {
+    min-width: min(84vw, 240px);
+    padding: 14px 22px;
   }
 }
 
@@ -545,12 +528,18 @@ a:focus-visible {
   text-align: left;
   text-shadow: 0 1px 3px rgba(6, 6, 7, 0.98), 0 4px 22px rgba(6, 6, 7, 0.9);
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 1100ms var(--organic), transform 1100ms var(--organic);
+  filter: blur(5px);
+  transform: translateY(6px);
+  transition:
+    opacity 1900ms cubic-bezier(0.16, 1, 0.3, 1) 380ms,
+    filter 1900ms cubic-bezier(0.16, 1, 0.3, 1) 380ms,
+    transform 2100ms cubic-bezier(0.16, 1, 0.3, 1) 380ms;
+  will-change: opacity, filter, transform;
 }
 
 .caption.is-visible {
   opacity: 1;
+  filter: blur(0);
   transform: translateY(0);
 }
 
@@ -570,7 +559,7 @@ a:focus-visible {
 
 /* The fog lands on the same tick as the frame, so the poetic line must not
    glow over it while the hud fades: the caption leaves at once, and returns
-   softly with its own 1100 ms transition when the fog melts. */
+   softly with its own 1900 ms cinematic transition when the fog melts. */
 .stage.is-story-active .caption {
   opacity: 0;
   transition: none;
@@ -620,58 +609,6 @@ a:focus-visible {
 
 .mist-hint.is-visible {
   opacity: 1;
-}
-
-.cycle-whisper {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 9;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: min(84vw, 420px);
-  padding: 26px 20px;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  opacity: 0;
-  transition: opacity 1200ms var(--organic);
-  pointer-events: none;
-}
-
-.cycle-whisper.is-visible {
-  opacity: 1;
-}
-
-.cycle-whisper-kicker {
-  display: block;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  font-weight: 300;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--champagne);
-}
-
-.cycle-whisper-rule {
-  display: block;
-  width: min(120px, 32%);
-  height: 0.5px;
-  margin: 14px auto;
-  background: linear-gradient(90deg, transparent, rgba(214, 199, 178, 0.8), transparent);
-}
-
-.cycle-whisper-text {
-  display: block;
-  font-family: var(--serif);
-  font-size: clamp(20px, 5.4vw, 26px);
-  font-weight: 300;
-  line-height: 1.4;
-  letter-spacing: 0.018em;
-  color: var(--silk);
-  text-wrap: balance;
-  text-shadow: 0 2px 26px rgba(6, 6, 7, 0.96);
 }
 
 /* A barely perceptible trickster pulse. No filters, only a soft inner veil. */

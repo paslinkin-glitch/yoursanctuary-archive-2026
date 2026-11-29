@@ -5,62 +5,66 @@
  * GainNode voice at a time. No <audio> tags, no createMediaElementSource, no
  * oscillators, no compressor and no background preloading of the next MP3.
  *
- * A track keeps breathing across frames of the same sound category for at most
- * three frames; a category change (or the third frame) gets a 500 ms fade-out
- * and a 600 ms fade-in to MUSIC_GAIN. iOS Safari is unlocked synchronously from
- * the caller's gesture.
+ * Sixteen velvet beds only — fog, water, space and rain. A track keeps breathing
+ * across frames of the same sound category for at most five frames; a category
+ * change (or the fifth frame) gets an 800 ms fade-out and a 900 ms fade-in to
+ * MUSIC_GAIN 0.24, a studio level that never clips a phone speaker. iOS Safari
+ * is unlocked synchronously from the caller's gesture.
  */
 (() => {
   'use strict';
 
-  const MUSIC_GAIN = 0.34;
+  const MUSIC_GAIN = 0.24;
   const HOLD_LEVEL = 0.45;
   const STORY_START_LEVEL = 0.45;
-  const CROSSFADE_OUT = 0.5;
-  const CROSSFADE_IN = 0.6;
+  const CROSSFADE_OUT = 0.8;
+  const CROSSFADE_IN = 0.9;
   const RAMP = 0.3;
   const MAX_BUFFERS = 10;
-  const SAME_CATEGORY_LIMIT = 3;
+  const SAME_CATEGORY_LIMIT = 5;
   const ANTI_REPEAT = 16;
   const FINALE_FACTORS = [0.82, 0.65, 0.48];
   const AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
 
   const LIVE_AUDIO_TRACKS = [
-    { id: 'city-01', category: 'city', url: `${AUDIO_BASE}city-01.mp3` },
-    { id: 'city-02', category: 'city', url: `${AUDIO_BASE}city-02.mp3` },
-    { id: 'city-03', category: 'city', url: `${AUDIO_BASE}city-03.mp3` },
-    { id: 'city-04', category: 'city', url: `${AUDIO_BASE}city-04.mp3` },
-    { id: 'fire-01', category: 'fire', url: `${AUDIO_BASE}fire-01.mp3` },
-    { id: 'fire-02', category: 'fire', url: `${AUDIO_BASE}fire-02.mp3` },
-    { id: 'fire-03', category: 'fire', url: `${AUDIO_BASE}fire-03.mp3` },
     { id: 'fog-01', category: 'fog', url: `${AUDIO_BASE}fog-01.mp3` },
     { id: 'fog-02', category: 'fog', url: `${AUDIO_BASE}fog-02.mp3` },
     { id: 'fog-03', category: 'fog', url: `${AUDIO_BASE}fog-03.mp3` },
     { id: 'fog-04', category: 'fog', url: `${AUDIO_BASE}fog-04.mp3` },
     { id: 'fog-05', category: 'fog', url: `${AUDIO_BASE}fog-05.mp3` },
-    { id: 'people-01', category: 'people', url: `${AUDIO_BASE}people-01.mp3` },
-    { id: 'people-02', category: 'people', url: `${AUDIO_BASE}people-02.mp3` },
-    { id: 'people-03', category: 'people', url: `${AUDIO_BASE}people-03.mp3` },
-    { id: 'rain-01', category: 'rain', url: `${AUDIO_BASE}rain-01.mp3` },
-    { id: 'rain-02', category: 'rain', url: `${AUDIO_BASE}rain-02.mp3` },
-    { id: 'rain-03', category: 'rain', url: `${AUDIO_BASE}rain-03.mp3` },
-    { id: 'rain-04', category: 'rain', url: `${AUDIO_BASE}rain-04.mp3` },
-    { id: 'road-01', category: 'road', url: `${AUDIO_BASE}road-01.mp3` },
-    { id: 'road-02', category: 'road', url: `${AUDIO_BASE}road-02.mp3` },
-    { id: 'road-03', category: 'road', url: `${AUDIO_BASE}road-03.mp3` },
-    { id: 'road-04', category: 'road', url: `${AUDIO_BASE}road-04.mp3` },
-    { id: 'space-01', category: 'space', url: `${AUDIO_BASE}space-01.mp3` },
-    { id: 'space-02', category: 'space', url: `${AUDIO_BASE}space-02.mp3` },
-    { id: 'space-03', category: 'space', url: `${AUDIO_BASE}space-03.mp3` },
     { id: 'water-01', category: 'water', url: `${AUDIO_BASE}water-01.mp3` },
     { id: 'water-02', category: 'water', url: `${AUDIO_BASE}water-02.mp3` },
     { id: 'water-03', category: 'water', url: `${AUDIO_BASE}water-03.mp3` },
     { id: 'water-04', category: 'water', url: `${AUDIO_BASE}water-04.mp3` },
+    { id: 'space-01', category: 'space', url: `${AUDIO_BASE}space-01.mp3` },
+    { id: 'space-02', category: 'space', url: `${AUDIO_BASE}space-02.mp3` },
+    { id: 'space-03', category: 'space', url: `${AUDIO_BASE}space-03.mp3` },
+    { id: 'rain-01', category: 'rain', url: `${AUDIO_BASE}rain-01.mp3` },
+    { id: 'rain-02', category: 'rain', url: `${AUDIO_BASE}rain-02.mp3` },
+    { id: 'rain-03', category: 'rain', url: `${AUDIO_BASE}rain-03.mp3` },
+    { id: 'rain-04', category: 'rain', url: `${AUDIO_BASE}rain-04.mp3` },
   ];
 
-  // Fourteen legacy identifiers folded onto real files of the same family, so
-  // an older catalog can never open a frame in silence.
+  // Fire crackle, voices and street noise are gone from the pool. Older
+  // catalogs still name those textures, so every removed family folds softly
+  // into the fog and deep-space beds instead of falling silent.
   const TRACK_ALIASES = {
+    'city-01': 'fog-01',
+    'city-02': 'fog-02',
+    'city-03': 'fog-03',
+    'city-04': 'fog-04',
+    'fire-01': 'fog-01',
+    'fire-02': 'fog-02',
+    'fire-03': 'fog-03',
+    'people-01': 'space-01',
+    'people-02': 'space-02',
+    'people-03': 'space-03',
+    'road-01': 'space-01',
+    'road-02': 'space-02',
+    'road-03': 'space-03',
+    'road-04': 'space-01',
+    // Fourteen legacy identifiers folded onto real files of the same family,
+    // so an older catalog can never open a frame in silence.
     'fog-06': 'fog-01',
     'fog-07': 'fog-02',
     'fog-08': 'fog-03',
@@ -207,9 +211,13 @@
   }
 
   function liveTrackIdFor(trackId) {
-    const id = String(trackId || '');
-    if (!id) return '';
-    return TRACK_ALIASES[id] || id;
+    let id = String(trackId || '');
+    const seen = new Set();
+    while (id && TRACK_ALIASES[id] && !seen.has(id)) {
+      seen.add(id);
+      id = TRACK_ALIASES[id];
+    }
+    return id;
   }
 
   function isRecent(id) {
@@ -324,7 +332,7 @@
     const total = Number(meta.total);
     finaleFactor = factorFor(Number.isFinite(index) ? index : 0, Number.isFinite(total) ? total : 30);
 
-    // One category keeps one track for at most three frames: after that, or on
+    // One category keeps one track for at most five frames: after that, or on
     // any category change, the voice is replaced with a soft crossfade.
     if (voice && currentCategory === track.category && framesOnTrack < SAME_CATEGORY_LIMIT) {
       framesOnTrack += 1;

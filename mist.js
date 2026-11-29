@@ -1,21 +1,22 @@
 /**
  * Yoursanctuary — the volumetric mist scene.
  *
- * Three drifting fog layers (20 + 22 + 18 soft puffs) live on one canvas above
- * the live video. The fog is pure white: the threshold frame opens already
- * inside it, painted synchronously before the next requestAnimationFrame. A wide
- * 80–95 px brush erases it through destination-out, and a soft 180 ms hold
- * expands the clearing so even a still finger reaches the 65 % threshold.
- * The scene never touches player.js: app.js receives progress, a gesture unlock
- * hook and a single onCleared callback.
+ * Three drifting fog layers (14 + 15 + 12 soft puffs) live on one canvas above
+ * the live video. The fog is light and translucent pure white: the threshold
+ * frame opens already inside it, painted synchronously before the next
+ * requestAnimationFrame, and the trees stay readable through it from the first
+ * second. A wide 80–95 px brush erases it through destination-out, and a soft
+ * 180 ms hold expands the clearing so even a still finger reaches the 65 %
+ * threshold. The scene never touches player.js: app.js receives progress, a
+ * gesture unlock hook and a single onCleared callback.
  */
 (() => {
   'use strict';
 
   const LAYER_SPECS = [
-    { count: 20, period: 19, drift: 12, alpha: 0.22, tint: [255, 255, 255], seed: 0x1a2b3c },
-    { count: 22, period: 25, drift: 20, alpha: 0.19, tint: [255, 255, 255], seed: 0x4d5e6f },
-    { count: 18, period: 33, drift: 28, alpha: 0.13, tint: [255, 255, 255], seed: 0x7a8b9c },
+    { count: 14, period: 19, drift: 12, alpha: 0.11, tint: [255, 255, 255], seed: 0x1a2b3c },
+    { count: 15, period: 25, drift: 20, alpha: 0.09, tint: [255, 255, 255], seed: 0x4d5e6f },
+    { count: 12, period: 33, drift: 28, alpha: 0.06, tint: [255, 255, 255], seed: 0x7a8b9c },
   ];
   const CLEAR_TARGET = 65;
   const HOLD_STEP_MS = 180;

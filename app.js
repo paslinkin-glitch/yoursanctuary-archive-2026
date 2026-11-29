@@ -49,8 +49,6 @@
   // inside the mist, so the delay is a permanent zero.
   const MIST_DELAY_MS = 0;
   const CLEAN_FRAME_MS = 1800;
-  const WHISPER_DELAY_MS = 700;
-  const WHISPER_VISIBLE_MS = 5600;
   const IDLE_MS = 22000;
   const HOLD_DELAY_MS = 260;
 
@@ -69,8 +67,6 @@
       presenceOne: 'quiet presence',
       giftNote: 'You were handed 3 minutes of silence',
       mistHint: 'Clear the mist with your hand',
-      whisperKicker: 'The first circle',
-      whisper: 'The first circle is complete. Now the sleep goes deeper.',
       reflections: {
         held: [
           'You stayed long enough for the room to notice you.',
@@ -115,8 +111,6 @@
       presenceOne: 'тихое присутствие',
       giftNote: 'Тебе передали 3 минуты тишины',
       mistHint: 'Проведите рукой сквозь туман',
-      whisperKicker: 'Первый круг',
-      whisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       reflections: {
         held: [
           'Ты задержался достаточно, чтобы пространство тебя заметило.',
@@ -170,7 +164,6 @@
     entryTitle: $('entry-title'),
     entrySub: $('entry-sub'),
     enterBtn: $('entry-enter-btn'),
-    installBtn: $('install-btn'),
     barrier: $('entry-barrier'),
     giftNote: $('gift-note'),
     presenceCount: $('presence-count'),
@@ -179,9 +172,6 @@
     progress: $('session-progress-fill'),
     mistCanvas: $('mist-canvas'),
     mistHint: $('mist-hint'),
-    whisper: $('cycle-whisper'),
-    whisperKicker: $('cycle-whisper-kicker'),
-    whisperText: $('cycle-whisper-text'),
     caption: $('caption'),
     captionBody: $('caption-body'),
     finale: $('finale'),
@@ -224,7 +214,6 @@
   let mistPending = false;
   let mistUsed = false;
   let thresholdPassed = false;
-  let whisperShown = false;
   let doorForceOpen = false;
   let reflectionKey = 'even';
   let reflectionVariant = 0;
@@ -241,11 +230,9 @@
   let shownAt = performance.now();
   let lastAdvanceAt = 0;
   let lastTricksterAt = 0;
-  let lastWhisperHaptic = 0;
   let lastHoldHaptic = 0;
   let lastBeatHaptic = 0;
   let idleTimer = 0;
-  let whisperTimer = 0;
   let finaleTimer = 0;
   let holdTimer = 0;
   let pointerState = null;
@@ -351,9 +338,6 @@
     if (key === 'hold') {
       if (now - lastHoldHaptic < cooldown) return;
       lastHoldHaptic = now;
-    } else if (key === 'whisper') {
-      if (now - lastWhisperHaptic < cooldown) return;
-      lastWhisperHaptic = now;
     } else if (key === 'beat') {
       if (now - lastBeatHaptic < cooldown) return;
       lastBeatHaptic = now;
@@ -486,7 +470,6 @@
     mistPending = false;
     mistUsed = false;
     thresholdPassed = false;
-    whisperShown = false;
     metrics.holds = 0;
     metrics.holdTime = 0;
     metrics.quickSwipes = 0;
@@ -499,6 +482,12 @@
   /* ------------------------------------------------------------------ */
   /* language                                                            */
   /* ------------------------------------------------------------------ */
+
+  // In a browser the central button offers the installation; once the app is
+  // installed it is the only way in.
+  function entryButtonLabel() {
+    return standalone ? t('enter') : t('install');
+  }
 
   function applyLanguage(next) {
     lang = next === 'ru' ? 'ru' : 'en';
@@ -513,12 +502,10 @@
     if (dom.entryKicker) dom.entryKicker.textContent = t('entryKicker');
     if (dom.entryTitle) dom.entryTitle.textContent = t('entryTitle');
     if (dom.entrySub) dom.entrySub.textContent = t('entrySub');
-    if (dom.enterBtn) dom.enterBtn.textContent = t('enter');
-    if (dom.installBtn) dom.installBtn.textContent = t('install');
+    if (dom.enterBtn) dom.enterBtn.textContent = entryButtonLabel();
     if (dom.barrier) dom.barrier.textContent = t('barrier');
     if (dom.giftNote) dom.giftNote.textContent = t('giftNote');
     if (dom.mistHint) dom.mistHint.textContent = t('mistHint');
-    if (dom.installBtn && !deferredPrompt) dom.installBtn.hidden = true;
     if (dom.finaleInstall) dom.finaleInstall.textContent = t('installFinale');
     if (dom.artNote) dom.artNote.textContent = t('archiveNote');
     if (dom.gift) dom.gift.textContent = t('gift');
@@ -537,10 +524,6 @@
 
     updatePresence();
     updateCaption();
-    if (whisperShown) {
-      dom.whisperKicker.textContent = t('whisperKicker');
-      dom.whisperText.textContent = t('whisper');
-    }
     if (finaleOpen) {
       dom.reflection.textContent = reflectionText();
       dom.artNote.textContent = t('archiveNote');
@@ -915,7 +898,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* captions, progress, whisper                                         */
+  /* captions and progress                                               */
   /* ------------------------------------------------------------------ */
 
   function captionText(clip) {
@@ -931,31 +914,22 @@
     if (dom.captionBody.textContent !== text) dom.captionBody.textContent = text;
   }
 
+  // Every new line starts from opacity 0 / blur 5 px. The reset itself must be
+  // instant, so the transition is muted for the forced reflow and restored right
+  // before the visible class lands: the 1900 ms cinematic reveal replays.
   function showCaption() {
     if (!dom.caption) return;
     dom.caption.classList.remove('is-visible');
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => dom.caption.classList.add('is-visible'));
-    });
+    dom.caption.style.transition = 'none';
+    void dom.caption.offsetWidth;
+    dom.caption.style.transition = '';
+    dom.caption.classList.add('is-visible');
   }
 
   function updateProgress() {
     if (!dom.progress) return;
     const total = Math.max(1, path.length);
     dom.progress.style.width = `${((pos + 1) / total) * 100}%`;
-  }
-
-  function showWhisper() {
-    if (whisperShown) return;
-    whisperShown = true;
-    dom.whisperKicker.textContent = t('whisperKicker');
-    dom.whisperText.textContent = t('whisper');
-    dom.whisper.classList.add('is-visible');
-    hapticOnce('whisper', 4, 6000);
-    clearTimeout(whisperTimer);
-    whisperTimer = setTimeout(() => {
-      dom.whisper.classList.remove('is-visible');
-    }, WHISPER_VISIBLE_MS);
   }
 
   /* ------------------------------------------------------------------ */
@@ -1046,9 +1020,6 @@
           }
           goTo(threshold + 1, { fromMist: true });
           hapticOnce('beat', [5, 80, 5], 3000);
-          setTimeout(() => {
-            if (pos === threshold + 1) showWhisper();
-          }, WHISPER_DELAY_MS);
           restartIdle();
         }, CLEAN_FRAME_MS);
       },
@@ -1199,32 +1170,18 @@
       dom.enterBtn.addEventListener('pointerdown', () => {
         if (audio) audio.unlock();
       });
-      dom.enterBtn.addEventListener('click', () => enterSpace());
-    }
-
-    let entryStart = null;
-    dom.entry.addEventListener('pointerdown', (event) => {
-      if (event.target.closest('button, a')) return;
-      entryStart = { x: event.clientX, y: event.clientY, at: performance.now() };
-      if (audio) audio.unlock();
-    });
-    dom.entry.addEventListener('pointerup', (event) => {
-      if (!entryStart) return;
-      const dx = event.clientX - entryStart.x;
-      const dy = event.clientY - entryStart.y;
-      const elapsed = performance.now() - entryStart.at;
-      entryStart = null;
-      if (elapsed < 900 && dy < -44 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      dom.enterBtn.addEventListener('click', () => {
+        // The audio context is unlocked synchronously inside the gesture, before
+        // any install dialog can take the user out of it.
         if (audio) {
           audio.unlock();
           audio.primeAudioGesture();
+          audio.enableSoundscape();
         }
-        enterSpace();
-      }
-    });
-
-    if (dom.installBtn) {
-      dom.installBtn.addEventListener('click', () => promptInstall());
+        const decision = promptInstall();
+        if (decision) decision.then(enterSpace, enterSpace);
+        else enterSpace();
+      });
     }
   }
 
@@ -1499,12 +1456,10 @@
     entered = false;
     clearTimeout(idleTimer);
     clearTimeout(holdTimer);
-    clearTimeout(whisperTimer);
     endHold();
     if (audio) audio.stop();
     if (player) player.pause();
     if (entryAnimator) entryAnimator.stop();
-    dom.whisper.classList.remove('is-visible');
     dom.entry.hidden = true;
 
     const stored = options.restored ? restoreRecord() : null;
@@ -1616,7 +1571,6 @@
     dom.stage.hidden = true;
     dom.entry.hidden = false;
     dom.entry.classList.remove('is-open');
-    dom.whisper.classList.remove('is-visible');
     if (entryAnimator) entryAnimator.start();
     updatePresence();
   }
@@ -1722,27 +1676,26 @@
     }, 4200);
   }
 
+  // Returns the user's install decision so the entry button can continue into
+  // the space afterwards; null when the browser has no install prompt (iOS).
   function promptInstall() {
-    if (!deferredPrompt) return;
+    if (!deferredPrompt) return null;
     const prompt = deferredPrompt;
     deferredPrompt = null;
     dom.finaleInstall.hidden = true;
-    dom.installBtn.hidden = true;
     prompt.prompt();
-    prompt.userChoice.catch(() => {});
+    return Promise.resolve(prompt.userChoice).catch(() => null);
   }
 
   function bindPwa() {
     window.addEventListener('beforeinstallprompt', (event) => {
       event.preventDefault();
       deferredPrompt = event;
-      if (dom.installBtn) dom.installBtn.hidden = standalone;
       if (dom.finaleInstall) dom.finaleInstall.hidden = false;
     });
 
     window.addEventListener('appinstalled', () => {
       deferredPrompt = null;
-      dom.installBtn.hidden = true;
       dom.finaleInstall.hidden = true;
       showInstalled();
     });
