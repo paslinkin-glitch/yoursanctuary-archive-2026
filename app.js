@@ -45,7 +45,9 @@
   const STAGE_WEIGHTS = [5, 4, 3, 3];
   const SESSION_LOCK_MS = 2 * 60 * 60 * 1000;
   const LAST_FRAME_FINALE_MS = 9000;
-  const MIST_DELAY_MS = 1300;
+  // The fog is painted synchronously in renderFrame(): the frame opens already
+  // inside the mist, so the delay is a permanent zero.
+  const MIST_DELAY_MS = 0;
   const CLEAN_FRAME_MS = 1800;
   const WHISPER_DELAY_MS = 700;
   const WHISPER_VISIBLE_MS = 5600;
@@ -243,7 +245,6 @@
   let lastHoldHaptic = 0;
   let lastBeatHaptic = 0;
   let idleTimer = 0;
-  let mistTimer = 0;
   let whisperTimer = 0;
   let finaleTimer = 0;
   let holdTimer = 0;
@@ -278,6 +279,58 @@
   function isFogClip(clip) {
     const category = String((clip && clip.soundCategory) || '').toLowerCase();
     return category === 'fog' || category === 'rain';
+  }
+
+  const FOREST_TITLE_WORDS = new Set([
+    'forest',
+    'forests',
+    'tree',
+    'trees',
+    'pine',
+    'pines',
+    'conifer',
+    'conifers',
+    'coniferous',
+    'trunk',
+    'trunks',
+    'canopy',
+  ]);
+
+  const MOUNTAIN_TITLE_WORDS = new Set([
+    'peak',
+    'peaks',
+    'cloud',
+    'clouds',
+    'summit',
+    'summits',
+    'ridge',
+    'ridges',
+    'pass',
+    'passes',
+    'mountain',
+    'mountains',
+  ]);
+
+  function titleWords(clip) {
+    return String((clip && clip.title) || '')
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean);
+  }
+
+  function isForestFogClip(clip) {
+    const category = String((clip && clip.soundCategory) || '').toLowerCase();
+    if (category === 'rain') return true;
+    return titleWords(clip).some((word) => FOREST_TITLE_WORDS.has(word));
+  }
+
+  // 0 — coniferous forest or rain (the mist belongs there), 1 — any other fog
+  // scene, 2 — peaks and clouds (a spare horizon only), -1 — not fog at all.
+  function fogRank(clip) {
+    if (!isFogClip(clip)) return -1;
+    if (isForestFogClip(clip)) return 0;
+    if (titleWords(clip).some((word) => MOUNTAIN_TITLE_WORDS.has(word))) return 2;
+    return 1;
   }
 
   function mistBusy() {
@@ -388,22 +441,21 @@
   function ensureFogAtThreshold(session, index) {
     if (!session.length) return session;
     const at = Math.max(0, Math.min(index, session.length - 1));
-    if (isFogClip(session[at])) return session;
+    const currentRank = fogRank(session[at]);
+    if (currentRank === 0) return session;
+    const last = session.length - 1;
     let swapAt = -1;
-    for (let cursor = at + 1; cursor < session.length; cursor += 1) {
-      if (isFogClip(session[cursor])) {
-        swapAt = cursor;
-        break;
-      }
-    }
-    if (swapAt < 0) {
-      for (let cursor = 0; cursor < at; cursor += 1) {
-        if (isFogClip(session[cursor])) {
-          swapAt = cursor;
-          break;
-        }
-      }
-    }
+    let bestRank = currentRank;
+    const consider = (cursor) => {
+      // The anchored finale keeps the last seat: the fog finds another scene.
+      if (cursor === last && session[last] && session[last].is_finale === true) return;
+      const rank = fogRank(session[cursor]);
+      if (rank < 0 || (bestRank >= 0 && rank >= bestRank)) return;
+      bestRank = rank;
+      swapAt = cursor;
+    };
+    for (let cursor = at + 1; cursor < session.length; cursor += 1) consider(cursor);
+    for (let cursor = 0; cursor < at; cursor += 1) consider(cursor);
     if (swapAt >= 0) {
       const swap = session[at];
       session[at] = session[swapAt];
@@ -412,10 +464,23 @@
     return session;
   }
 
+  function ensureFinaleAtEnd(session) {
+    if (!session || session.length < 2) return session;
+    const last = session.length - 1;
+    const finaleAt = session.findIndex((clip) => clip && clip.is_finale === true);
+    if (finaleAt < 0 || finaleAt === last) return session;
+    const swap = session[last];
+    session[last] = session[finaleAt];
+    session[finaleAt] = swap;
+    return session;
+  }
+
   function resetSession() {
     path = buildPath(CLIPS);
     const full = path.length >= FULL_SESSION;
     threshold = full ? 14 : Math.max(0, Math.min(4, path.length - 2));
+    // The horizon and light close the passage, then the mist picks the forest.
+    ensureFinaleAtEnd(path);
     ensureFogAtThreshold(path, threshold);
     pos = 0;
     mistPending = false;
@@ -910,6 +975,19 @@
       ).catch(() => {});
     }
     if (audio) audio.playFor(clip, { index: pos, total: path.length });
+    // The threshold frame opens inside its own fog: the canvas is painted
+    // before the caption is allowed to appear, so nothing glows underneath.
+    if (
+      MIST_DELAY_MS === 0 &&
+      pos === threshold &&
+      !thresholdPassed &&
+      !mistUsed &&
+      isFogClip(clip) &&
+      mist &&
+      dom.mistCanvas
+    ) {
+      startMistScene();
+    }
     showCaption();
     window.trackSanctuaryEvent &&
       window.trackSanctuaryEvent('scene', { index: pos, total: path.length });
@@ -919,22 +997,6 @@
       finaleTimer = setTimeout(() => {
         if (pos === path.length - 1 && !finaleOpen) openFinale();
       }, LAST_FRAME_FINALE_MS);
-    }
-
-    if (
-      pos === threshold &&
-      !thresholdPassed &&
-      !mistUsed &&
-      isFogClip(clip) &&
-      mist &&
-      dom.mistCanvas
-    ) {
-      mistPending = true;
-      clearTimeout(mistTimer);
-      mistTimer = setTimeout(() => {
-        mistPending = false;
-        if (pos === threshold && !thresholdPassed) startMistScene();
-      }, MIST_DELAY_MS);
     }
     return frameReady;
   }
@@ -1436,7 +1498,6 @@
     finaleOpen = true;
     entered = false;
     clearTimeout(idleTimer);
-    clearTimeout(mistTimer);
     clearTimeout(holdTimer);
     clearTimeout(whisperTimer);
     endHold();

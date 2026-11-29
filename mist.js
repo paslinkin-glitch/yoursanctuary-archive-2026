@@ -1,19 +1,21 @@
 /**
  * Yoursanctuary — the volumetric mist scene.
  *
- * Three drifting fog layers (22 + 24 + 20 soft puffs) live on one canvas above
- * the live video. A wide 80–95 px brush erases them through destination-out,
- * and a soft 180 ms hold expands the clearing so even a still finger reaches
- * the 65 % threshold. The scene never touches player.js: app.js receives
- * progress, a gesture unlock hook and a single onCleared callback.
+ * Three drifting fog layers (20 + 22 + 18 soft puffs) live on one canvas above
+ * the live video. The fog is pure white: the threshold frame opens already
+ * inside it, painted synchronously before the next requestAnimationFrame. A wide
+ * 80–95 px brush erases it through destination-out, and a soft 180 ms hold
+ * expands the clearing so even a still finger reaches the 65 % threshold.
+ * The scene never touches player.js: app.js receives progress, a gesture unlock
+ * hook and a single onCleared callback.
  */
 (() => {
   'use strict';
 
   const LAYER_SPECS = [
-    { count: 18, period: 19, drift: 12, alpha: 0.16, tint: [210, 218, 213], seed: 0x1a2b3c },
-    { count: 20, period: 25, drift: 20, alpha: 0.14, tint: [148, 162, 154], seed: 0x4d5e6f },
-    { count: 16, period: 33, drift: 28, alpha: 0.09, tint: [210, 218, 213], seed: 0x7a8b9c },
+    { count: 20, period: 19, drift: 12, alpha: 0.22, tint: [255, 255, 255], seed: 0x1a2b3c },
+    { count: 22, period: 25, drift: 20, alpha: 0.19, tint: [255, 255, 255], seed: 0x4d5e6f },
+    { count: 18, period: 33, drift: 28, alpha: 0.13, tint: [255, 255, 255], seed: 0x7a8b9c },
   ];
   const CLEAR_TARGET = 65;
   const HOLD_STEP_MS = 180;
@@ -328,31 +330,34 @@
     event.stopPropagation();
   }
 
+  function paint(now) {
+    if (!ctx) return;
+    const elapsed = (now - sceneStartedAt) / 1000;
+    ctx.clearRect(0, 0, width, height);
+    const driftScale = reducedMotion ? 0 : 1;
+    layers.forEach((layer, index) => {
+      const spec = layer.spec;
+      const phase = ((elapsed % spec.period) / spec.period) * Math.PI * 2 + index * 1.7;
+      const x = Math.sin(phase) * spec.drift * dpr * driftScale;
+      const y = Math.cos(phase * 0.7) * spec.drift * 0.45 * dpr * driftScale;
+      const bleed = index * width * 0.012;
+      ctx.drawImage(
+        layer.canvas,
+        x - bleed - width * 0.02,
+        y - height * 0.015,
+        width * 1.06,
+        height * 1.06
+      );
+    });
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(maskCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   function drawFrame(now) {
     if (!ctx) return;
     frameSkip += 1;
-    if (frameSkip % 2 === 0) {
-      const elapsed = (now - sceneStartedAt) / 1000;
-      ctx.clearRect(0, 0, width, height);
-      const driftScale = reducedMotion ? 0 : 1;
-      layers.forEach((layer, index) => {
-        const spec = layer.spec;
-        const phase = ((elapsed % spec.period) / spec.period) * Math.PI * 2 + index * 1.7;
-        const x = Math.sin(phase) * spec.drift * dpr * driftScale;
-        const y = Math.cos(phase * 0.7) * spec.drift * 0.45 * dpr * driftScale;
-        const bleed = index * width * 0.012;
-        ctx.drawImage(
-          layer.canvas,
-          x - bleed - width * 0.02,
-          y - height * 0.015,
-          width * 1.06,
-          height * 1.06
-        );
-      });
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.drawImage(maskCanvas, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-    }
+    if (frameSkip % 2 === 0) paint(now);
     rafId = requestAnimationFrame(drawFrame);
   }
 
@@ -450,14 +455,11 @@
     resize();
     canvas.hidden = false;
     canvas.classList.remove('is-melting');
-    canvas.classList.remove('is-visible');
-    // Commit one layout at opacity 0 before the class lands, so the browser
-    // actually animates the 1200 ms fade instead of snapping the canvas on.
-    void canvas.offsetWidth;
-    requestAnimationFrame(() => {
-      if (!active) return;
-      canvas.classList.add('is-visible');
-    });
+    canvas.classList.add('is-visible');
+    // Paint the full fog now, before the browser leaves this task: the frame is
+    // already white when it becomes visible and never flashes the bare video.
+    frameSkip = 0;
+    paint(performance.now());
     if (stage) stage.classList.add('is-story-active');
     if (hintEl) {
       hintEl.hidden = true;

@@ -1097,6 +1097,7 @@ def pixabay_search(
         "q": query,
         "safesearch": "true",
         "video_type": "film",
+        "orientation": "vertical",
         "per_page": str(PIXABAY_PAGE_SIZE),
         "order": order,
         "page": "1",
@@ -1300,6 +1301,10 @@ def make_entry(
     stage = family.stages[scene_index % len(family.stages)]
     sound = family.sounds[scene_index % len(family.sounds)]
     title = family.titles[scene_index]
+    # Mountains and overcast light carry the horizon finale: scene 2 is the
+    # pale ridge / quiet horizon and scene 5 the soft closing light. app.js
+    # anchors one such frame at the very end of the passage.
+    is_finale = family.key in ("mountains", "overcast") and scene_index in (2, 5)
     url_1080 = f"{base}/{KEY_PREFIX_1080}/{video_id}.mp4"
     url_720 = f"{base}/{KEY_PREFIX_720}/{video_id}.mp4"
     page_url = str(hit.get("pageURL") or f"https://pixabay.com/videos/id-{hit.get('id')}/")
@@ -1317,7 +1322,7 @@ def make_entry(
         "size720": encoded.size_720,
         "stage": stage,
         "archetype": STAGE_ARCHETYPES[stage],
-        "is_finale": False,
+        "is_finale": is_finale,
         "is_surreal": False,
         "source": "pixabay",
         "sourcePage": page_url,
