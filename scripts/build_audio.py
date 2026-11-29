@@ -1186,6 +1186,12 @@ def s3_client(env: dict[str, str]) -> Any:
         retries={"max_attempts": 4, "mode": "standard"},
         connect_timeout=15,
         read_timeout=120,
+        # Newer botocore adds a CRC32 trailer and an `aws-chunked`
+        # Content-Encoding to every upload. Timeweb stores that header as
+        # object metadata, and a browser then refuses to decode the MP3. Ask
+        # for checksums only where the protocol requires them.
+        request_checksum_calculation="when_required",
+        response_checksum_validation="when_required",
     )
     return boto3.client(
         "s3",
@@ -1205,6 +1211,9 @@ def upload(client: Any, bucket: str, key: str, path: Path) -> None:
         ExtraArgs={
             "ContentType": MP3_CONTENT_TYPE,
             "CacheControl": CACHE_CONTROL,
+            # Never let a transfer encoding leak into the stored object: the
+            # browser must see the raw MP3 bytes.
+            "ContentEncoding": "identity",
         },
     )
 
