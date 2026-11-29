@@ -110,6 +110,9 @@ BAD_TITLE_WORDS = (
     "instrumental",
     "remix",
     "beat",
+    # A distant thunder clap would break a 20-second bed of quiet.
+    "thunder",
+    "storm",
 )
 
 
