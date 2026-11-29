@@ -204,6 +204,14 @@
     'space-05': 'piano-01',
   };
 
+  // The v8 objects at these exact keys were served with an immutable one-year
+  // cache. A versioned query makes a returning browser fetch the real v9
+  // recordings instead of its cached synthesized bed, while the S3 key itself
+  // stays `audio-v2/<id>.mp3`.
+  LIVE_AUDIO_TRACKS.forEach((track) => {
+    track.url = `${track.url}?v=9`;
+  });
+
   const TRACKS_BY_ID = new Map(LIVE_AUDIO_TRACKS.map((track) => [track.id, track]));
   const TRACKS_BY_CATEGORY = new Map();
   LIVE_AUDIO_TRACKS.forEach((track) => {
