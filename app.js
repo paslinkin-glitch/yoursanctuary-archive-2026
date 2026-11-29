@@ -428,7 +428,7 @@
     metrics.dwell.length = 0;
     lastAdvanceAt = 0;
     shownAt = performance.now();
-    if (player) player.warm(path[0]).catch(() => {});
+    if (player) Promise.resolve(player.warm(path[0])).catch(() => {});
   }
 
   /* ------------------------------------------------------------------ */
@@ -899,12 +899,15 @@
 
   function renderFrame(options = {}) {
     const clip = path[pos];
-    if (!clip) return;
+    if (!clip) return null;
     shownAt = performance.now();
     updateCaption();
     updateProgress();
+    let frameReady = null;
     if (player) {
-      player.show(clip, path[pos + 1] || null, { fromMist: Boolean(options.fromMist) }).catch(() => {});
+      frameReady = Promise.resolve(
+        player.show(clip, path[pos + 1] || null, { fromMist: Boolean(options.fromMist) })
+      ).catch(() => {});
     }
     if (audio) audio.playFor(clip, { index: pos, total: path.length });
     showCaption();
@@ -933,6 +936,7 @@
         if (pos === threshold && !thresholdPassed) startMistScene();
       }, MIST_DELAY_MS);
     }
+    return frameReady;
   }
 
   function goTo(index, options = {}) {
@@ -966,10 +970,14 @@
       },
       onCleared: () => {
         thresholdPassed = true;
+        // Hold the clean frame for 1800 ms before the 950 ms transition: the
+        // viewer must not be able to swipe over the silent integration.
+        mistPending = true;
         if (audio) audio.setStoryReveal(null);
         dom.stage.classList.remove('is-story-active');
         window.trackSanctuaryEvent && window.trackSanctuaryEvent('mist_cleared');
         setTimeout(() => {
+          mistPending = false;
           if (pos !== threshold) {
             restartIdle();
             return;
@@ -1098,13 +1106,22 @@
       audio.enableSoundscape();
     }
     if (entryAnimator) entryAnimator.stop();
-    dom.entry.classList.add('is-open');
-    setTimeout(() => {
-      dom.entry.hidden = true;
-    }, 760);
     dom.stage.hidden = false;
+    // The stage stays veiled until the warmed frame is actually decoded, so a
+    // slow first byte never turns the entry into a dark rectangle.
+    dom.stage.style.opacity = '0';
     pos = 0;
-    renderFrame();
+    const firstFrame = renderFrame();
+    const reveal = () => {
+      if (!entered) return;
+      dom.stage.style.opacity = '1';
+      dom.entry.classList.add('is-open');
+      setTimeout(() => {
+        dom.entry.hidden = true;
+      }, 760);
+    };
+    const fallback = new Promise((resolve) => setTimeout(resolve, 900));
+    Promise.race([Promise.resolve(firstFrame), fallback]).then(reveal);
     restartIdle();
     window.trackSanctuaryEvent && window.trackSanctuaryEvent('session_start');
   }

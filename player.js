@@ -60,6 +60,7 @@
   let held = false;
   let idle = false;
   let sequence = 0;
+  let showBusy = false;
   let prewarmTimer = 0;
   let fadeTimer = 0;
 
@@ -161,15 +162,15 @@
   }
 
   async function warm(clip) {
-    if (!clip) return;
+    if (!clip || showBusy) return;
     if (currentClip && currentClip.id === clip.id) return;
     const slot = videos[1 - activeIndex];
     if (slot.dataset.clipId === clip.id && slot.dataset.src === sourceFor(clip)) return;
-    sequence += 1;
     await loadInto(slot, clip, { autoplay: false });
     // Decode the first frame, not just the metadata, so the entry screen hands
     // a visible image to the stage instead of a dark rectangle.
     await waitFor(slot, 'loadeddata', 2500);
+    if (showBusy || slot === videos[activeIndex]) return;
     slot.classList.remove('is-current', 'is-outgoing');
     slot.pause();
     try {
@@ -189,7 +190,6 @@
 
   async function show(clip, nextClip, options = {}) {
     if (!clip) return;
-    const token = ++sequence;
     const fromMist = Boolean(options.fromMist);
     const fadeMs = fromMist ? MIST_FADE_MS : FADE_MS;
 
@@ -200,40 +200,46 @@
       return;
     }
 
-    const incomingIndex = 1 - activeIndex;
-    const incoming = videos[incomingIndex];
-    const outgoing = videos[activeIndex];
+    const token = ++sequence;
+    showBusy = true;
+    try {
+      const incomingIndex = 1 - activeIndex;
+      const incoming = videos[incomingIndex];
+      const outgoing = videos[activeIndex];
 
-    incoming.classList.remove('is-current', 'is-outgoing');
-    incoming.style.setProperty('--player-fade-ms', `${fadeMs}ms`);
+      incoming.classList.remove('is-current', 'is-outgoing');
+      incoming.style.setProperty('--player-fade-ms', `${fadeMs}ms`);
 
-    await loadInto(incoming, clip, { autoplay: true });
-    if (token !== sequence) return;
+      await loadInto(incoming, clip, { autoplay: true });
+      if (token !== sequence) return;
 
-    if (fromMist) {
-      // The exit from the mist never uncovers a half-decoded frame: wait for
-      // readyState >= 2 up to two short pauses of 450 ms.
-      for (let step = 0; step < READY_STEPS; step += 1) {
-        if (incoming.readyState >= 2) break;
-        await new Promise((resolve) => setTimeout(resolve, READY_STEP_MS));
-        if (token !== sequence) return;
+      if (fromMist) {
+        // The exit from the mist never uncovers a half-decoded frame: wait for
+        // readyState >= 2 up to two short pauses of 450 ms.
+        for (let step = 0; step < READY_STEPS; step += 1) {
+          if (incoming.readyState >= 2) break;
+          await new Promise((resolve) => setTimeout(resolve, READY_STEP_MS));
+          if (token !== sequence) return;
+        }
       }
+
+      incoming.classList.add('is-current');
+      outgoing.classList.remove('is-current');
+      outgoing.classList.add('is-outgoing');
+
+      activeIndex = incomingIndex;
+      currentClip = clip;
+
+      clearTimeout(fadeTimer);
+      fadeTimer = setTimeout(() => {
+        outgoing.classList.remove('is-outgoing');
+        outgoing.pause();
+      }, fadeMs + 60);
+
+      schedulePrewarm(nextClip, Math.max(PREWARM_MS, fadeMs + 40));
+    } finally {
+      showBusy = false;
     }
-
-    incoming.classList.add('is-current');
-    outgoing.classList.remove('is-current');
-    outgoing.classList.add('is-outgoing');
-
-    activeIndex = incomingIndex;
-    currentClip = clip;
-
-    clearTimeout(fadeTimer);
-    fadeTimer = setTimeout(() => {
-      outgoing.classList.remove('is-outgoing');
-      outgoing.pause();
-    }, fadeMs + 60);
-
-    schedulePrewarm(nextClip, Math.max(PREWARM_MS, fadeMs + 40));
   }
 
   function onTimeUpdate(event) {
